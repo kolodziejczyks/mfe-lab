@@ -62,17 +62,6 @@ function SlotInner({ entry, label }: Props) {
 
   return (
     <section className="mfe-slot">
-      <header className="mfe-slot__badge">
-        <span className="mfe-slot__name">{label}</span>
-        <span className="mfe-slot__meta">
-          <span
-            className={`mfe-slot__channel mfe-slot__channel--${entry.channel}`}
-          >
-            {entry.channel}
-          </span>
-          <span className="mfe-slot__version">v{entry.version}</span>
-        </span>
-      </header>
       {status === "loading" && <p className="mfe-slot__status">Loading…</p>}
       {status === "error" && (
         <div className="mfe-fallback" role="alert">
@@ -81,6 +70,19 @@ function SlotInner({ entry, label }: Props) {
         </div>
       )}
       <div ref={containerRef} className="mfe-slot__mount" />
+      <footer className="mfe-slot__footer">
+        <span className="mfe-slot__owner">{label} · owner: platform</span>
+        <span className="mfe-slot__meta">
+          <span
+            className={`bs-chip ${
+              entry.channel === "canary" ? "bs-chip--canary" : "bs-chip--ok"
+            }`}
+          >
+            {entry.channel}
+          </span>
+          <span className="mfe-slot__version">v{entry.version}</span>
+        </span>
+      </footer>
     </section>
   );
 }

@@ -1,21 +1,36 @@
 :root {
-  --ink: #14201a;
-  --muted: #5a6b62;
-  --paper: #f3efe6;
-  --paper-deep: #e5dfd2;
-  --accent: #0d6e4f;
-  --accent-soft: #d8efe6;
-  --danger: #b42318;
-  --panel-bg: #0f1412;
-  --panel-surface: #1a211e;
-  --panel-border: #2a3530;
-  --panel-text: #e8eee9;
-  --panel-muted: #8fa399;
-  --panel-accent: #3ecf8e;
-  --panel-warn: #e8b84a;
-  --radius: 10px;
-  --font-display: "Instrument Serif", Georgia, serif;
-  --font-body: "DM Sans", "Segoe UI", sans-serif;
+  /* Backstage-inspired design tokens */
+  --bs-sidebar: #171717;
+  --bs-sidebar-text: #e0e0e0;
+  --bs-sidebar-muted: #9e9e9e;
+  --bs-sidebar-hover: #212121;
+  --bs-sidebar-width: 220px;
+  --bs-nav-active: #36baa2;
+  --bs-nav-active-alt: #1f5493;
+
+  --bs-page: #f8f8f8;
+  --bs-surface: #ffffff;
+  --bs-border: #e0e0e0;
+  --bs-divider: #eeeeee;
+  --bs-row-hover: #f5f5f5;
+
+  --bs-text: #1f1f1f;
+  --bs-text-secondary: #616161;
+  --bs-link: #1f5493;
+
+  --bs-primary: #1f5493;
+  --bs-primary-hover: #163a66;
+  --bs-status-ok-bg: #e8f5e9;
+  --bs-status-ok: #1b5e20;
+  --bs-status-canary-bg: #fff8e1;
+  --bs-status-canary: #e65100;
+  --bs-status-error-bg: #ffebee;
+  --bs-status-error: #b71c1c;
+
+  --bs-radius: 4px;
+  --bs-font: Inter, Roboto, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --bs-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
   color-scheme: light;
 }
 
@@ -33,22 +48,26 @@ body,
 }
 
 body {
-  font-family: var(--font-body);
-  color: var(--ink);
-  background:
-    radial-gradient(ellipse 80% 50% at 10% -10%, #d8efe6 0%, transparent 55%),
-    radial-gradient(ellipse 60% 40% at 100% 0%, #e8dcc8 0%, transparent 50%),
-    var(--paper);
+  font-family: var(--bs-font);
+  color: var(--bs-text);
+  background: var(--bs-page);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
 
 a {
-  color: inherit;
+  color: var(--bs-link);
 }
 
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
+}
+
+code,
+.mono {
+  font-family: var(--bs-mono);
+  font-size: 0.875em;
 }

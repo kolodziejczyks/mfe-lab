@@ -47,7 +47,6 @@ COPY --from=build /app/package.json /app/package-lock.json* ./
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/apps/registry/package.json ./apps/registry/
 COPY --from=build /app/apps/registry/dist ./apps/registry/dist
-COPY --from=build /app/apps/registry/node_modules ./apps/registry/node_modules
 COPY --from=build /app/apps/host/dist ./host-dist
 COPY --from=build /opt/seed-bundles /opt/seed-bundles
 
