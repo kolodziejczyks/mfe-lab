@@ -62,13 +62,13 @@ npm run dev:host
 
 ## Scripts
 
-| Script              | Description                           |
-| ------------------- | ------------------------------------- |
-| `npm run typecheck` | Typecheck all workspaces              |
-| `npm test`          | Vitest (registry)                     |
-| `npm run build`     | Build all packages                    |
-| `npm run seed`      | Seed `v1.0.0` bundles into `DATA_DIR` |
-| `npm run ci`        | typecheck + test + build              |
+| Script              | Description                              |
+| ------------------- | ---------------------------------------- |
+| `npm run typecheck` | Typecheck all workspaces                 |
+| `npm test`          | Vitest (registry)                        |
+| `npm run build`     | Build all packages                       |
+| `npm run seed`      | Seed `v1.0.0` bundles into `DATA_DIR`    |
+| `npm run ci`        | typecheck + lint + format + test + build |
 
 ## Registry API
 
@@ -140,20 +140,70 @@ server {
 }
 ```
 
-## GitHub Actions secrets
+## CI/CD pipeline
 
-| Secret             | Purpose                                               |
-| ------------------ | ----------------------------------------------------- |
-| `MFE_REGISTRY_URL` | Public base URL, e.g. `https://mfe.kolodziejczyks.pl` |
-| `MFE_DEPLOY_TOKEN` | Same value as container `DEPLOY_TOKEN`                |
+Every change is test-gated before anything is uploaded or rebuilt on the VPS:
+
+```text
+PR opened / updated
+  → ci.yml (typecheck, lint, format:check, test, build)
+
+Merge to main
+  → path-filtered service deploy workflows (verify → deploy)
+       verify: typecheck, lint, format:check, test, build target service
+       deploy: upload bundle + POST /topics/deployments  (needs: verify)
+  → deploy-host.yml when host/registry/Docker paths change (verify → deploy)
+       verify: full ci suite
+       deploy: Tailscale SSH → git pull + docker compose up -d --build
+```
+
+Service and host deploys use per-target concurrency groups (`deploy-coins`, `deploy-cart`, `deploy-promo`, `deploy-host`) with `cancel-in-progress: false` so sequential merges queue instead of racing. Manual `workflow_dispatch` remains available (optional `canary_percent` on service workflows).
 
 Workflows:
 
-- `ci.yml` — typecheck, test, build on PRs and `main`
-- `deploy-coins.yml` / `deploy-cart.yml` / `deploy-promo.yml` — path-filtered independent deploys
-- `deploy-host.yml` — host/registry verify + host artifact
+- `ci.yml` — typecheck, lint, format check, test, build on PRs and `main`
+- `deploy-coins.yml` / `deploy-cart.yml` / `deploy-promo.yml` — path-filtered, verify-gated independent remotes
+- `deploy-host.yml` — path-filtered host/registry Docker redeploy over Tailscale SSH
 
 Version format: `0.1.<run_number>-<short_sha>`.
+
+## GitHub Actions secrets
+
+| Secret               | Required for                       | Purpose                                                              |
+| -------------------- | ---------------------------------- | -------------------------------------------------------------------- |
+| `MFE_REGISTRY_URL`   | Service deploys (+ optional smoke) | Public registry base URL, e.g. `https://mfe.example.com`             |
+| `MFE_DEPLOY_TOKEN`   | Service deploys                    | Same value as container `DEPLOY_TOKEN`                               |
+| `TS_OAUTH_CLIENT_ID` | Host/registry auto-deploy          | Tailscale OAuth client id (ephemeral `tag:ci` node)                  |
+| `TS_OAUTH_SECRET`    | Host/registry auto-deploy          | Tailscale OAuth client secret                                        |
+| `VPS_HOST`           | Host/registry auto-deploy          | MagicDNS name or Tailscale IP of the VPS (e.g. `vps.tailnet.ts.net`) |
+| `VPS_USER`           | Optional                           | SSH user (default `root`)                                            |
+| `VPS_APP_DIR`        | Optional                           | App checkout on the VPS (default `/opt/mfe-lab`)                     |
+
+If `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET`, or `VPS_HOST` is missing, `deploy-host.yml` logs a notice and skips the remote deploy instead of failing. Never put real hostnames, Tailscale tailnet names, or IPs in workflow YAML or docs — keep them in secrets only.
+
+### One-time Tailscale setup
+
+1. Create a Tailscale OAuth client that can create ephemeral nodes tagged `tag:ci`.
+2. Store the client id/secret and `VPS_HOST` as repository secrets (table above).
+3. Add ACL entries so CI can SSH to the VPS (generic example):
+
+```json
+{
+  "tagOwners": {
+    "tag:ci": ["autogroup:admin"]
+  },
+  "ssh": [
+    {
+      "action": "accept",
+      "src": ["tag:ci"],
+      "dst": ["tag:server"],
+      "users": ["root", "autogroup:nonroot"]
+    }
+  ]
+}
+```
+
+Adjust `dst` / `users` to match your tags and SSH accounts. The VPS must already have a git checkout of this repo at `VPS_APP_DIR` (default `/opt/mfe-lab`) and Docker Compose configured; host deploy runs `docker compose up -d --build` without `-v` so the `mfe-data` volume (uploaded bundles + deployment state) is preserved.
 
 ## Micro-frontend contract
 
