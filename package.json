@@ -1,0 +1,49 @@
+{
+  "name": "mfe-lab",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Micro-frontend independent deployment lab",
+  "workspaces": [
+    "apps/*",
+    "services/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "build:services": "npm run build -w @mfe-lab/coins-widget -w @mfe-lab/cart-summary -w @mfe-lab/promo-banner",
+    "build:host": "npm run build -w @mfe-lab/host",
+    "build:registry": "npm run build -w @mfe-lab/registry",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "npm run test --workspaces --if-present",
+    "seed": "node scripts/seed-bundles.mjs",
+    "prepare-seed": "npm run build:services && node scripts/prepare-seed.mjs",
+    "dev:registry": "DATA_DIR=\"${DATA_DIR:-$PWD/data}\" HOST_DIR=\"${HOST_DIR:-$PWD/apps/host/dist}\" SEED_BUNDLES_DIR=\"${SEED_BUNDLES_DIR:-$PWD/data/_seed}\" DEPLOY_TOKEN=\"${DEPLOY_TOKEN:-dev-deploy-token}\" npm run dev -w @mfe-lab/registry",
+    "dev:host": "npm run dev -w @mfe-lab/host",
+    "start": "DATA_DIR=\"${DATA_DIR:-$PWD/data}\" HOST_DIR=\"${HOST_DIR:-$PWD/apps/host/dist}\" SEED_BUNDLES_DIR=\"${SEED_BUNDLES_DIR:-$PWD/data/_seed}\" DEPLOY_TOKEN=\"${DEPLOY_TOKEN:-dev-deploy-token}\" node apps/registry/dist/index.js",
+    "ci": "npm run typecheck && npm run lint && npm run format:check && npm run test && npm run build",
+    "prepare": "husky"
+  },
+  "lint-staged": {
+    "*.{ts,tsx}": "eslint --fix",
+    "**/*": "prettier --write --ignore-unknown"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.25.1",
+    "eslint": "^9.31.0",
+    "eslint-config-prettier": "^10.1.2",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "eslint-plugin-react-refresh": "^0.4.20",
+    "globals": "^16.0.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^15.5.1",
+    "prettier": "3.5.3",
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.31.1"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
