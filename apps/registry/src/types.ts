@@ -49,7 +49,7 @@ export interface ManifestEntry {
   service: string;
   version: string;
   bundleUrl: string;
-  channel: 'stable' | 'canary';
+  channel: "stable" | "canary";
 }
 
 export interface Manifest {
@@ -57,5 +57,9 @@ export interface Manifest {
   services: Record<string, ManifestEntry>;
 }
 
-export const KNOWN_SERVICES = ['coins-widget', 'cart-summary', 'promo-banner'] as const;
+export const KNOWN_SERVICES = [
+  "coins-widget",
+  "cart-summary",
+  "promo-banner",
+] as const;
 export type KnownService = (typeof KNOWN_SERVICES)[number];

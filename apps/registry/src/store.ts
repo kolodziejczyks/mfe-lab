@@ -1,6 +1,12 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync } from 'node:fs';
-import { join } from 'node:path';
-import { randomUUID } from 'node:crypto';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+  renameSync,
+} from "node:fs";
+import { join } from "node:path";
+import { randomUUID } from "node:crypto";
 import type {
   DeploymentEvent,
   DeploymentPayload,
@@ -8,8 +14,8 @@ import type {
   ServiceState,
   Subscription,
   VersionRecord,
-} from './types.js';
-import { KNOWN_SERVICES } from './types.js';
+} from "./types.js";
+import { KNOWN_SERVICES } from "./types.js";
 
 const MAX_EVENTS = 200;
 
@@ -32,7 +38,7 @@ export class Store {
 
   constructor(dataDir: string) {
     mkdirSync(dataDir, { recursive: true });
-    this.statePath = join(dataDir, 'state.json');
+    this.statePath = join(dataDir, "state.json");
     this.state = this.load();
   }
 
@@ -43,7 +49,9 @@ export class Store {
       return initial;
     }
     try {
-      const raw = JSON.parse(readFileSync(this.statePath, 'utf8')) as RegistryState;
+      const raw = JSON.parse(
+        readFileSync(this.statePath, "utf8"),
+      ) as RegistryState;
       return this.normalize(raw);
     } catch {
       const initial = emptyState();
@@ -123,9 +131,15 @@ export class Store {
     }
 
     const canaryPercent =
-      typeof payload.canaryPercent === 'number' ? payload.canaryPercent : undefined;
+      typeof payload.canaryPercent === "number"
+        ? payload.canaryPercent
+        : undefined;
 
-    if (canaryPercent !== undefined && canaryPercent > 0 && canaryPercent < 100) {
+    if (
+      canaryPercent !== undefined &&
+      canaryPercent > 0 &&
+      canaryPercent < 100
+    ) {
       svc.canaryVersion = payload.version;
       svc.canaryPercent = canaryPercent;
       if (!svc.activeVersion) {
@@ -180,7 +194,8 @@ export class Store {
     }
     const current = svc.activeVersion;
     const previous =
-      svc.versions.find((v) => v.version !== current)?.version || svc.versions[1]?.version;
+      svc.versions.find((v) => v.version !== current)?.version ||
+      svc.versions[1]?.version;
     if (!previous) {
       throw new Error(`No previous version for ${service}`);
     }
@@ -197,7 +212,7 @@ export class Store {
       throw new Error(`Version ${version} not found for ${service}`);
     }
     if (!Number.isFinite(percent) || percent < 0 || percent > 100) {
-      throw new Error('canaryPercent must be between 0 and 100');
+      throw new Error("canaryPercent must be between 0 and 100");
     }
     if (percent === 0) {
       svc.canaryVersion = null;
@@ -220,8 +235,8 @@ export class Store {
   addSubscription(url: string): Subscription {
     try {
       const parsed = new URL(url);
-      if (!['http:', 'https:'].includes(parsed.protocol)) {
-        throw new Error('Subscription URL must be http or https');
+      if (!["http:", "https:"].includes(parsed.protocol)) {
+        throw new Error("Subscription URL must be http or https");
       }
     } catch (err) {
       throw new Error(`Invalid subscription URL: ${(err as Error).message}`);
@@ -242,7 +257,9 @@ export class Store {
 
   removeSubscription(id: string): boolean {
     const before = this.state.subscriptions.length;
-    this.state.subscriptions = this.state.subscriptions.filter((s) => s.id !== id);
+    this.state.subscriptions = this.state.subscriptions.filter(
+      (s) => s.id !== id,
+    );
     if (this.state.subscriptions.length !== before) {
       this.persist();
       return true;

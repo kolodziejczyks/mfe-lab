@@ -3,23 +3,30 @@
  * Seed initial v1.0.0 bundles into DATA_DIR when empty.
  * Copies from each service's dist/ after a local build.
  */
-import { cpSync, existsSync, mkdirSync, readdirSync, writeFileSync, readFileSync } from 'node:fs';
-import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  writeFileSync,
+  readFileSync,
+} from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const root = join(__dirname, '..');
-const dataDir = process.env.DATA_DIR || join(root, 'data');
-const bundlesDir = join(dataDir, 'bundles');
-const statePath = join(dataDir, 'state.json');
+const root = join(__dirname, "..");
+const dataDir = process.env.DATA_DIR || join(root, "data");
+const bundlesDir = join(dataDir, "bundles");
+const statePath = join(dataDir, "state.json");
 
 const SERVICES = [
-  { id: 'coins-widget', path: 'services/coins-widget' },
-  { id: 'cart-summary', path: 'services/cart-summary' },
-  { id: 'promo-banner', path: 'services/promo-banner' },
+  { id: "coins-widget", path: "services/coins-widget" },
+  { id: "cart-summary", path: "services/cart-summary" },
+  { id: "promo-banner", path: "services/promo-banner" },
 ];
 
-const VERSION = '1.0.0';
+const VERSION = "1.0.0";
 
 function hasAnyBundles() {
   if (!existsSync(bundlesDir)) return false;
@@ -31,10 +38,12 @@ function hasAnyBundles() {
 }
 
 function seedService(svc) {
-  const dist = join(root, svc.path, 'dist');
+  const dist = join(root, svc.path, "dist");
   const target = join(bundlesDir, svc.id, VERSION);
-  if (!existsSync(join(dist, 'index.js'))) {
-    console.warn(`[seed] Skipping ${svc.id}: no dist/index.js (run build first)`);
+  if (!existsSync(join(dist, "index.js"))) {
+    console.warn(
+      `[seed] Skipping ${svc.id}: no dist/index.js (run build first)`,
+    );
     return false;
   }
   mkdirSync(target, { recursive: true });
@@ -52,8 +61,8 @@ function defaultState(publicBase) {
         {
           version: VERSION,
           bundleUrl,
-          commitSha: 'seed',
-          message: 'Initial seeded release',
+          commitSha: "seed",
+          message: "Initial seeded release",
           uploadedAt: new Date().toISOString(),
         },
       ],
@@ -66,11 +75,11 @@ function defaultState(publicBase) {
     services,
     events: [
       {
-        id: 'seed-init',
-        service: '*',
+        id: "seed-init",
+        service: "*",
         version: VERSION,
-        bundleUrl: '',
-        message: 'Seeded initial v1.0.0 bundles',
+        bundleUrl: "",
+        message: "Seeded initial v1.0.0 bundles",
         timestamp: new Date().toISOString(),
       },
     ],
@@ -78,9 +87,11 @@ function defaultState(publicBase) {
   };
 }
 
-const force = process.argv.includes('--force');
+const force = process.argv.includes("--force");
 if (hasAnyBundles() && !force) {
-  console.log('[seed] Bundles already present; skipping (use --force to overwrite)');
+  console.log(
+    "[seed] Bundles already present; skipping (use --force to overwrite)",
+  );
   process.exit(0);
 }
 
@@ -91,11 +102,13 @@ for (const svc of SERVICES) {
 }
 
 if (seeded === 0) {
-  console.error('[seed] No services seeded. Build services first: npm run build:services');
+  console.error(
+    "[seed] No services seeded. Build services first: npm run build:services",
+  );
   process.exit(1);
 }
 
-const publicBase = process.env.PUBLIC_BASE_URL || '';
+const publicBase = process.env.PUBLIC_BASE_URL || "";
 if (!existsSync(statePath) || force) {
   const state = defaultState(publicBase);
   // Keep existing subscriptions if force-reseeding state carefully
@@ -106,7 +119,7 @@ if (!existsSync(statePath) || force) {
   console.log(`[seed] Wrote ${statePath}`);
 } else {
   // Ensure services exist in state for seeded versions
-  const state = JSON.parse(readFileSync(statePath, 'utf8'));
+  const state = JSON.parse(readFileSync(statePath, "utf8"));
   let changed = false;
   for (const svc of SERVICES) {
     if (!state.services?.[svc.id]) {
@@ -117,8 +130,8 @@ if (!existsSync(statePath) || force) {
           {
             version: VERSION,
             bundleUrl,
-            commitSha: 'seed',
-            message: 'Initial seeded release',
+            commitSha: "seed",
+            message: "Initial seeded release",
             uploadedAt: new Date().toISOString(),
           },
         ],
@@ -131,7 +144,7 @@ if (!existsSync(statePath) || force) {
   }
   if (changed) {
     writeFileSync(statePath, JSON.stringify(state, null, 2));
-    console.log('[seed] Updated state.json with missing services');
+    console.log("[seed] Updated state.json with missing services");
   }
 }
 

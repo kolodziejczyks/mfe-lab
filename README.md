@@ -25,11 +25,11 @@ Designed to run in Docker on an Ubuntu VPS behind `https://mfe.kolodziejczyks.pl
              coins-widget  cart-summary  promo-banner
 ```
 
-| Path | Role |
-|------|------|
-| `apps/registry` | Node.js + TypeScript registry & static host |
-| `apps/host` | Vite + React 18 host (`/` storefront, `/panel` ops UI) |
-| `services/*` | Independent ESM micro-frontends (`mount` / `unmount` / `meta`) |
+| Path            | Role                                                           |
+| --------------- | -------------------------------------------------------------- |
+| `apps/registry` | Node.js + TypeScript registry & static host                    |
+| `apps/host`     | Vite + React 18 host (`/` storefront, `/panel` ops UI)         |
+| `services/*`    | Independent ESM micro-frontends (`mount` / `unmount` / `meta`) |
 
 ## Quick start (local)
 
@@ -62,28 +62,28 @@ npm run dev:host
 
 ## Scripts
 
-| Script | Description |
-|--------|-------------|
-| `npm run typecheck` | Typecheck all workspaces |
-| `npm test` | Vitest (registry) |
-| `npm run build` | Build all packages |
-| `npm run seed` | Seed `v1.0.0` bundles into `DATA_DIR` |
-| `npm run ci` | typecheck + test + build |
+| Script              | Description                           |
+| ------------------- | ------------------------------------- |
+| `npm run typecheck` | Typecheck all workspaces              |
+| `npm test`          | Vitest (registry)                     |
+| `npm run build`     | Build all packages                    |
+| `npm run seed`      | Seed `v1.0.0` bundles into `DATA_DIR` |
+| `npm run ci`        | typecheck + test + build              |
 
 ## Registry API
 
-| Method | Path | Auth | Notes |
-|--------|------|------|-------|
-| `GET` | `/healthz` | — | Liveness |
-| `GET` | `/manifest.json` | — | Active/canary resolution; `Cache-Control: no-store` |
-| `GET` | `/api/state` | — | Full ops snapshot |
-| `POST` | `/api/upload/:service/:version` | Bearer | Raw JS / JSON / multipart → `/bundles/...` |
-| `POST` | `/topics/deployments` | Bearer | Hermes-style deploy event |
-| `POST` | `/api/services/:service/promote` | — | Promote canary → active |
-| `POST` | `/api/services/:service/rollback` | — | Previous version |
-| `POST` | `/api/services/:service/canary` | — | `{ version, percent }` |
-| `POST` | `/api/subscriptions` | — | Register webhook URL |
-| `GET` | `/bundles/:service/:version/*` | — | Immutable ESM assets |
+| Method | Path                              | Auth   | Notes                                               |
+| ------ | --------------------------------- | ------ | --------------------------------------------------- |
+| `GET`  | `/healthz`                        | —      | Liveness                                            |
+| `GET`  | `/manifest.json`                  | —      | Active/canary resolution; `Cache-Control: no-store` |
+| `GET`  | `/api/state`                      | —      | Full ops snapshot                                   |
+| `POST` | `/api/upload/:service/:version`   | Bearer | Raw JS / JSON / multipart → `/bundles/...`          |
+| `POST` | `/topics/deployments`             | Bearer | Hermes-style deploy event                           |
+| `POST` | `/api/services/:service/promote`  | —      | Promote canary → active                             |
+| `POST` | `/api/services/:service/rollback` | —      | Previous version                                    |
+| `POST` | `/api/services/:service/canary`   | —      | `{ version, percent }`                              |
+| `POST` | `/api/subscriptions`              | —      | Register webhook URL                                |
+| `GET`  | `/bundles/:service/:version/*`    | —      | Immutable ESM assets                                |
 
 Auth: `Authorization: Bearer <DEPLOY_TOKEN>`. Outside production, `dev-deploy-token` is also accepted.
 
@@ -142,10 +142,10 @@ server {
 
 ## GitHub Actions secrets
 
-| Secret | Purpose |
-|--------|---------|
+| Secret             | Purpose                                               |
+| ------------------ | ----------------------------------------------------- |
 | `MFE_REGISTRY_URL` | Public base URL, e.g. `https://mfe.kolodziejczyks.pl` |
-| `MFE_DEPLOY_TOKEN` | Same value as container `DEPLOY_TOKEN` |
+| `MFE_DEPLOY_TOKEN` | Same value as container `DEPLOY_TOKEN`                |
 
 Workflows:
 

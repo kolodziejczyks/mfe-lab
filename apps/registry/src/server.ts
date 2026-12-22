@@ -3,24 +3,24 @@ import {
   type IncomingMessage,
   type Server,
   type ServerResponse,
-} from 'node:http';
-import { createReadStream, existsSync, statSync } from 'node:fs';
-import { join, extname, normalize } from 'node:path';
-import type { Config } from './config.js';
-import { Store } from './store.js';
-import { requireAuth } from './auth.js';
-import { resolveBucket, resolveServiceManifest } from './canary.js';
+} from "node:http";
+import { createReadStream, existsSync, statSync } from "node:fs";
+import { join, extname, normalize } from "node:path";
+import type { Config } from "./config.js";
+import { Store } from "./store.js";
+import { requireAuth } from "./auth.js";
+import { resolveBucket, resolveServiceManifest } from "./canary.js";
 import {
   contentTypeFor,
   handleUpload,
   isBundleReachable,
   publicBundleUrl,
-} from './bundles.js';
-import { fanOutEvent } from './webhooks.js';
-import { readJson, sendJson, sendText } from './http.js';
-import { seedOnStartup } from './seed.js';
-import type { DeploymentPayload, Manifest } from './types.js';
-import { KNOWN_SERVICES } from './types.js';
+} from "./bundles.js";
+import { fanOutEvent } from "./webhooks.js";
+import { readJson, sendJson, sendText } from "./http.js";
+import { seedOnStartup } from "./seed.js";
+import type { DeploymentPayload, Manifest } from "./types.js";
+import { KNOWN_SERVICES } from "./types.js";
 
 export interface AppContext {
   config: Config;
@@ -30,32 +30,36 @@ export interface AppContext {
 }
 
 function spaFallback(hostDir: string, res: ServerResponse): void {
-  const index = join(hostDir, 'index.html');
+  const index = join(hostDir, "index.html");
   if (!existsSync(index)) {
-    sendText(res, 503, 'Host SPA not built yet');
+    sendText(res, 503, "Host SPA not built yet");
     return;
   }
   res.writeHead(200, {
-    'Content-Type': 'text/html; charset=utf-8',
-    'Cache-Control': 'no-store',
+    "Content-Type": "text/html; charset=utf-8",
+    "Cache-Control": "no-store",
   });
   createReadStream(index).pipe(res);
 }
 
-function serveStaticFile(filePath: string, res: ServerResponse, immutable = false): void {
+function serveStaticFile(
+  filePath: string,
+  res: ServerResponse,
+  immutable = false,
+): void {
   if (!existsSync(filePath) || !statSync(filePath).isFile()) {
-    sendText(res, 404, 'Not found');
+    sendText(res, 404, "Not found");
     return;
   }
   const headers: Record<string, string> = {
-    'Content-Type': contentTypeFor(filePath),
+    "Content-Type": contentTypeFor(filePath),
   };
   if (immutable) {
-    headers['Cache-Control'] = 'public, max-age=31536000, immutable';
-  } else if (extname(filePath) === '.html') {
-    headers['Cache-Control'] = 'no-store';
+    headers["Cache-Control"] = "public, max-age=31536000, immutable";
+  } else if (extname(filePath) === ".html") {
+    headers["Cache-Control"] = "no-store";
   } else {
-    headers['Cache-Control'] = 'public, max-age=3600';
+    headers["Cache-Control"] = "public, max-age=3600";
   }
   res.writeHead(200, headers);
   createReadStream(filePath).pipe(res);
@@ -77,16 +81,16 @@ export function createApp(config: Config): AppContext {
     try {
       await handleRequest(req, res, config, store, () => localOrigin);
     } catch (err) {
-      console.error('[registry] Unhandled error', err);
+      console.error("[registry] Unhandled error", err);
       if (!res.headersSent) {
-        sendJson(res, 500, { error: 'Internal server error' });
+        sendJson(res, 500, { error: "Internal server error" });
       }
     }
   });
 
-  server.on('listening', () => {
+  server.on("listening", () => {
     const addr = server.address();
-    if (addr && typeof addr === 'object') {
+    if (addr && typeof addr === "object") {
       localOrigin = `http://127.0.0.1:${addr.port}`;
     }
   });
@@ -106,29 +110,29 @@ async function handleRequest(
   store: Store,
   getOrigin: () => string,
 ): Promise<void> {
-  const method = req.method || 'GET';
-  const url = new URL(req.url || '/', getOrigin());
+  const method = req.method || "GET";
+  const url = new URL(req.url || "/", getOrigin());
   const { pathname } = url;
 
   // CORS for local host vite proxy / panel
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
-  if (method === 'OPTIONS') {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
+  if (method === "OPTIONS") {
     res.writeHead(204);
     res.end();
     return;
   }
 
-  if (method === 'GET' && pathname === '/healthz') {
+  if (method === "GET" && pathname === "/healthz") {
     sendJson(res, 200, { ok: true, env: config.nodeEnv });
     return;
   }
 
-  if (method === 'GET' && pathname === '/manifest.json') {
+  if (method === "GET" && pathname === "/manifest.json") {
     const { bucket, setCookie } = resolveBucket(req);
     const state = store.getState();
-    const services: Manifest['services'] = {};
+    const services: Manifest["services"] = {};
     for (const id of Object.keys(state.services)) {
       const entry = resolveServiceManifest(id, state.services[id]!, bucket);
       if (entry) services[id] = entry;
@@ -137,40 +141,40 @@ async function handleRequest(
       generatedAt: new Date().toISOString(),
       services,
     };
-    const headers: Record<string, string> = { 'Cache-Control': 'no-store' };
-    if (setCookie) headers['Set-Cookie'] = setCookie;
+    const headers: Record<string, string> = { "Cache-Control": "no-store" };
+    if (setCookie) headers["Set-Cookie"] = setCookie;
     sendJson(res, 200, body, headers);
     return;
   }
 
-  if (method === 'GET' && pathname === '/api/state') {
+  if (method === "GET" && pathname === "/api/state") {
     sendJson(res, 200, store.getState());
     return;
   }
 
   // Bundle serving
   const bundleMatch = /^\/bundles\/([^/]+)\/([^/]+)\/(.+)$/.exec(pathname);
-  if ((method === 'GET' || method === 'HEAD') && bundleMatch) {
+  if ((method === "GET" || method === "HEAD") && bundleMatch) {
     const filePath = safeJoin(
       config.dataDir,
-      'bundles',
+      "bundles",
       bundleMatch[1]!,
       bundleMatch[2]!,
       bundleMatch[3]!,
     );
     if (!filePath) {
-      sendText(res, 400, 'Invalid path');
+      sendText(res, 400, "Invalid path");
       return;
     }
-    if (method === 'HEAD') {
+    if (method === "HEAD") {
       if (!existsSync(filePath) || !statSync(filePath).isFile()) {
-        sendText(res, 404, 'Not found');
+        sendText(res, 404, "Not found");
         return;
       }
       res.writeHead(200, {
-        'Content-Type': contentTypeFor(filePath),
-        'Cache-Control': 'public, max-age=31536000, immutable',
-        'Content-Length': String(statSync(filePath).size),
+        "Content-Type": contentTypeFor(filePath),
+        "Cache-Control": "public, max-age=31536000, immutable",
+        "Content-Length": String(statSync(filePath).size),
       });
       res.end();
       return;
@@ -181,7 +185,7 @@ async function handleRequest(
 
   // Upload
   const uploadMatch = /^\/api\/upload\/([^/]+)\/([^/]+)$/.exec(pathname);
-  if (method === 'POST' && uploadMatch) {
+  if (method === "POST" && uploadMatch) {
     const auth = requireAuth(req, config);
     if (!auth.ok) {
       sendJson(res, auth.status, { error: auth.error });
@@ -200,7 +204,7 @@ async function handleRequest(
       store.recordVersion(service, {
         version,
         bundleUrl: result.bundleUrl,
-        message: 'Uploaded via API',
+        message: "Uploaded via API",
         uploadedAt: new Date().toISOString(),
       });
       // First upload becomes active if none set
@@ -222,7 +226,7 @@ async function handleRequest(
   }
 
   // Hermes-compatible deployment topic
-  if (method === 'POST' && pathname === '/topics/deployments') {
+  if (method === "POST" && pathname === "/topics/deployments") {
     const auth = requireAuth(req, config);
     if (!auth.ok) {
       sendJson(res, auth.status, { error: auth.error });
@@ -238,18 +242,20 @@ async function handleRequest(
 
     if (!payload.service || !payload.version || !payload.bundleUrl) {
       sendJson(res, 400, {
-        error: 'service, version, and bundleUrl are required',
+        error: "service, version, and bundleUrl are required",
       });
       return;
     }
 
     // Normalize relative bundle URLs
     let bundleUrl = payload.bundleUrl;
-    if (bundleUrl.startsWith('/')) {
+    if (bundleUrl.startsWith("/")) {
       // keep relative for storage if no public base; resolve for validation
     } else if (
       !bundleUrl.includes(`/${payload.service}/`) &&
-      KNOWN_SERVICES.includes(payload.service as (typeof KNOWN_SERVICES)[number])
+      KNOWN_SERVICES.includes(
+        payload.service as (typeof KNOWN_SERVICES)[number],
+      )
     ) {
       // allow callers to pass absolute URLs as-is
     }
@@ -262,7 +268,7 @@ async function handleRequest(
     );
     if (!reachability.ok) {
       sendJson(res, 400, {
-        error: 'bundleUrl is not reachable (HTTP 200 required)',
+        error: "bundleUrl is not reachable (HTTP 200 required)",
         detail: reachability.error,
         status: reachability.status,
       });
@@ -270,7 +276,7 @@ async function handleRequest(
     }
 
     // Prefer canonical relative form when pointing at our own bundles
-    if (bundleUrl.startsWith('http')) {
+    if (bundleUrl.startsWith("http")) {
       try {
         const u = new URL(bundleUrl);
         if (u.pathname.startsWith(`/bundles/${payload.service}/`)) {
@@ -280,8 +286,12 @@ async function handleRequest(
         /* keep */
       }
     }
-    if (!bundleUrl.startsWith('/') && !bundleUrl.startsWith('http')) {
-      bundleUrl = publicBundleUrl(config.publicBaseUrl, payload.service, payload.version);
+    if (!bundleUrl.startsWith("/") && !bundleUrl.startsWith("http")) {
+      bundleUrl = publicBundleUrl(
+        config.publicBaseUrl,
+        payload.service,
+        payload.version,
+      );
     }
 
     const event = store.applyDeployment({ ...payload, bundleUrl });
@@ -295,7 +305,7 @@ async function handleRequest(
 
   // Promote
   const promoteMatch = /^\/api\/services\/([^/]+)\/promote$/.exec(pathname);
-  if (method === 'POST' && promoteMatch) {
+  if (method === "POST" && promoteMatch) {
     try {
       const body = await readJson<{ version?: string }>(req).catch(() => ({}));
       const svc = store.promote(
@@ -311,7 +321,7 @@ async function handleRequest(
 
   // Rollback
   const rollbackMatch = /^\/api\/services\/([^/]+)\/rollback$/.exec(pathname);
-  if (method === 'POST' && rollbackMatch) {
+  if (method === "POST" && rollbackMatch) {
     try {
       // consume body if present
       await readJson(req).catch(() => null);
@@ -325,11 +335,11 @@ async function handleRequest(
 
   // Canary
   const canaryMatch = /^\/api\/services\/([^/]+)\/canary$/.exec(pathname);
-  if (method === 'POST' && canaryMatch) {
+  if (method === "POST" && canaryMatch) {
     try {
       const body = await readJson<{ version: string; percent: number }>(req);
-      if (!body.version || typeof body.percent !== 'number') {
-        sendJson(res, 400, { error: 'version and percent are required' });
+      if (!body.version || typeof body.percent !== "number") {
+        sendJson(res, 400, { error: "version and percent are required" });
         return;
       }
       const svc = store.setCanary(
@@ -345,11 +355,11 @@ async function handleRequest(
   }
 
   // Subscriptions
-  if (method === 'POST' && pathname === '/api/subscriptions') {
+  if (method === "POST" && pathname === "/api/subscriptions") {
     try {
       const body = await readJson<{ url: string }>(req);
       if (!body.url) {
-        sendJson(res, 400, { error: 'url is required' });
+        sendJson(res, 400, { error: "url is required" });
         return;
       }
       const sub = store.addSubscription(body.url);
@@ -360,21 +370,25 @@ async function handleRequest(
     return;
   }
 
-  if (method === 'GET' && pathname === '/api/subscriptions') {
+  if (method === "GET" && pathname === "/api/subscriptions") {
     sendJson(res, 200, { subscriptions: store.getState().subscriptions });
     return;
   }
 
   const deleteSub = /^\/api\/subscriptions\/([^/]+)$/.exec(pathname);
-  if (method === 'DELETE' && deleteSub) {
+  if (method === "DELETE" && deleteSub) {
     const ok = store.removeSubscription(decodeURIComponent(deleteSub[1]!));
-    sendJson(res, ok ? 200 : 404, ok ? { ok: true } : { error: 'Not found' });
+    sendJson(res, ok ? 200 : 404, ok ? { ok: true } : { error: "Not found" });
     return;
   }
 
   // Host SPA static + fallback for / and /panel
-  if (method === 'GET') {
-    if (pathname === '/' || pathname === '/panel' || pathname.startsWith('/panel/')) {
+  if (method === "GET") {
+    if (
+      pathname === "/" ||
+      pathname === "/panel" ||
+      pathname.startsWith("/panel/")
+    ) {
       spaFallback(config.hostDir, res);
       return;
     }
@@ -387,22 +401,26 @@ async function handleRequest(
     }
 
     // SPA fallback for client-side routes under host
-    if (!pathname.startsWith('/api') && !pathname.startsWith('/topics') && !pathname.startsWith('/bundles')) {
+    if (
+      !pathname.startsWith("/api") &&
+      !pathname.startsWith("/topics") &&
+      !pathname.startsWith("/bundles")
+    ) {
       spaFallback(config.hostDir, res);
       return;
     }
   }
 
-  sendJson(res, 404, { error: 'Not found' });
+  sendJson(res, 404, { error: "Not found" });
 }
 
 export function listen(app: AppContext): Promise<AppContext> {
   return new Promise((resolve, reject) => {
-    app.server.once('error', reject);
-    app.server.listen(app.config.port, '0.0.0.0', () => {
+    app.server.once("error", reject);
+    app.server.listen(app.config.port, "0.0.0.0", () => {
       const addr = app.server.address();
       const port =
-        addr && typeof addr === 'object' ? addr.port : app.config.port;
+        addr && typeof addr === "object" ? addr.port : app.config.port;
       console.log(
         `[registry] listening on :${port} (data=${app.config.dataDir})`,
       );

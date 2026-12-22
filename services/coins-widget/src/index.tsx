@@ -1,11 +1,11 @@
-import { createRoot, type Root } from 'react-dom/client';
-import { App, type CoinsProps } from './App';
+import { createRoot, type Root } from "react-dom/client";
+import { App, type CoinsProps } from "./App";
 
 const roots = new WeakMap<Element, Root>();
 
 export const meta = {
-  name: 'coins-widget',
-  version: '1.0.0',
+  name: "coins-widget",
+  version: "1.0.0",
 } as const;
 
 export function mount(el: Element, props: CoinsProps = {}): void {

@@ -1,13 +1,13 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { MfeSlot } from '../components/MfeSlot';
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { MfeSlot } from "../components/MfeSlot";
 import {
   SERVICE_LABELS,
   SERVICE_ORDER,
   type Manifest,
   type ManifestEntry,
-} from '../types';
-import './storefront.css';
+} from "../types";
+import "./storefront.css";
 
 export function Storefront() {
   const [manifest, setManifest] = useState<Manifest | null>(null);
@@ -17,7 +17,7 @@ export function Storefront() {
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch('/manifest.json', { cache: 'no-store' });
+        const res = await fetch("/manifest.json", { cache: "no-store" });
         if (!res.ok) throw new Error(`manifest.json HTTP ${res.status}`);
         const data = (await res.json()) as Manifest;
         if (!cancelled) {
@@ -73,7 +73,9 @@ export function Storefront() {
         </div>
       )}
 
-      {!error && !manifest && <p className="storefront__loading">Loading manifest…</p>}
+      {!error && !manifest && (
+        <p className="storefront__loading">Loading manifest…</p>
+      )}
 
       <div className="storefront__grid">
         {slots.map((entry) => (

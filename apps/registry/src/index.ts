@@ -1,5 +1,5 @@
-import { loadConfig } from './config.js';
-import { createApp, listen } from './server.js';
+import { loadConfig } from "./config.js";
+import { createApp, listen } from "./server.js";
 
 const config = loadConfig();
 const app = createApp(config);

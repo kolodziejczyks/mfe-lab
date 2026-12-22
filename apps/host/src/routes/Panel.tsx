@@ -1,11 +1,7 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
-import {
-  SERVICE_LABELS,
-  SERVICE_ORDER,
-  type RegistryState,
-} from '../types';
-import './panel.css';
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
+import { SERVICE_LABELS, SERVICE_ORDER, type RegistryState } from "../types";
+import "./panel.css";
 
 const POLL_MS = 4000;
 
@@ -13,18 +9,18 @@ export function Panel() {
   const [state, setState] = useState<RegistryState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [simService, setSimService] = useState('coins-widget');
-  const [simVersion, setSimVersion] = useState('1.0.0');
+  const [simService, setSimService] = useState("coins-widget");
+  const [simVersion, setSimVersion] = useState("1.0.0");
   const [simCanary, setSimCanary] = useState(0);
-  const [simMessage, setSimMessage] = useState('Manual simulate from panel');
-  const [subUrl, setSubUrl] = useState('https://httpbin.org/post');
+  const [simMessage, setSimMessage] = useState("Manual simulate from panel");
+  const [subUrl, setSubUrl] = useState("https://httpbin.org/post");
   const [token, setToken] = useState(
-    () => localStorage.getItem('mfe_deploy_token') || 'dev-deploy-token',
+    () => localStorage.getItem("mfe_deploy_token") || "dev-deploy-token",
   );
 
   const refresh = useCallback(async () => {
     try {
-      const res = await fetch('/api/state', { cache: 'no-store' });
+      const res = await fetch("/api/state", { cache: "no-store" });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = (await res.json()) as RegistryState;
       setState(data);
@@ -41,7 +37,7 @@ export function Panel() {
   }, [refresh]);
 
   useEffect(() => {
-    localStorage.setItem('mfe_deploy_token', token);
+    localStorage.setItem("mfe_deploy_token", token);
   }, [token]);
 
   const act = async (label: string, fn: () => Promise<void>) => {
@@ -59,44 +55,44 @@ export function Panel() {
   const promote = (service: string) =>
     act(`promote:${service}`, async () => {
       const res = await fetch(`/api/services/${service}/promote`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: '{}',
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
       });
       const body = await res.json();
-      if (!res.ok) throw new Error(body.error || 'Promote failed');
+      if (!res.ok) throw new Error(body.error || "Promote failed");
     });
 
   const rollback = (service: string) =>
     act(`rollback:${service}`, async () => {
       const res = await fetch(`/api/services/${service}/rollback`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: '{}',
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
       });
       const body = await res.json();
-      if (!res.ok) throw new Error(body.error || 'Rollback failed');
+      if (!res.ok) throw new Error(body.error || "Rollback failed");
     });
 
   const setCanary = (service: string, version: string, percent: number) =>
     act(`canary:${service}`, async () => {
       const res = await fetch(`/api/services/${service}/canary`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ version, percent }),
       });
       const body = await res.json();
-      if (!res.ok) throw new Error(body.error || 'Canary update failed');
+      if (!res.ok) throw new Error(body.error || "Canary update failed");
     });
 
   const simulate = (e: FormEvent) => {
     e.preventDefault();
-    void act('simulate', async () => {
+    void act("simulate", async () => {
       const bundleUrl = `/bundles/${simService}/${simVersion}/index.js`;
-      const res = await fetch('/topics/deployments', {
-        method: 'POST',
+      const res = await fetch("/topics/deployments", {
+        method: "POST",
         headers: {
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
@@ -105,40 +101,39 @@ export function Panel() {
           bundleUrl,
           message: simMessage,
           canaryPercent: simCanary > 0 ? simCanary : undefined,
-          commitSha: 'panel-simulate',
+          commitSha: "panel-simulate",
         }),
       });
       const body = await res.json();
-      if (!res.ok) throw new Error(body.error || body.detail || 'Simulate failed');
+      if (!res.ok)
+        throw new Error(body.error || body.detail || "Simulate failed");
     });
   };
 
   const addSubscription = (e: FormEvent) => {
     e.preventDefault();
-    void act('subscribe', async () => {
-      const res = await fetch('/api/subscriptions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+    void act("subscribe", async () => {
+      const res = await fetch("/api/subscriptions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url: subUrl }),
       });
       const body = await res.json();
-      if (!res.ok) throw new Error(body.error || 'Subscribe failed');
+      if (!res.ok) throw new Error(body.error || "Subscribe failed");
     });
   };
 
   const removeSubscription = (id: string) =>
     act(`unsub:${id}`, async () => {
-      const res = await fetch(`/api/subscriptions/${id}`, { method: 'DELETE' });
+      const res = await fetch(`/api/subscriptions/${id}`, { method: "DELETE" });
       if (!res.ok) {
         const body = await res.json();
-        throw new Error(body.error || 'Remove failed');
+        throw new Error(body.error || "Remove failed");
       }
     });
 
   const serviceIds = state
-    ? Array.from(
-        new Set([...SERVICE_ORDER, ...Object.keys(state.services)]),
-      )
+    ? Array.from(new Set([...SERVICE_ORDER, ...Object.keys(state.services)]))
     : [...SERVICE_ORDER];
 
   return (
@@ -152,7 +147,11 @@ export function Panel() {
           <Link to="/" className="panel__ghost">
             ← Storefront
           </Link>
-          <button type="button" className="panel__ghost" onClick={() => void refresh()}>
+          <button
+            type="button"
+            className="panel__ghost"
+            onClick={() => void refresh()}
+          >
             Refresh
           </button>
         </div>
@@ -184,9 +183,10 @@ export function Panel() {
             }
             const canaryTarget =
               svc.canaryVersion ||
-              svc.versions.find((v) => v.version !== svc.activeVersion)?.version ||
+              svc.versions.find((v) => v.version !== svc.activeVersion)
+                ?.version ||
               svc.activeVersion ||
-              '';
+              "";
 
             return (
               <article key={id} className="panel__card">
@@ -197,14 +197,14 @@ export function Panel() {
                 <dl className="panel__facts">
                   <div>
                     <dt>Active</dt>
-                    <dd>{svc.activeVersion || '—'}</dd>
+                    <dd>{svc.activeVersion || "—"}</dd>
                   </div>
                   <div>
                     <dt>Canary</dt>
                     <dd>
                       {svc.canaryVersion
                         ? `${svc.canaryVersion} @ ${svc.canaryPercent}%`
-                        : '—'}
+                        : "—"}
                     </dd>
                   </div>
                   <div>
@@ -234,7 +234,11 @@ export function Panel() {
                     <select
                       value={canaryTarget}
                       onChange={(e) => {
-                        void setCanary(id, e.target.value, svc.canaryPercent || 10);
+                        void setCanary(
+                          id,
+                          e.target.value,
+                          svc.canaryPercent || 10,
+                        );
                       }}
                       disabled={busy !== null}
                     >
@@ -290,8 +294,9 @@ export function Panel() {
         <div>
           <h2>Simulate deployment event</h2>
           <p className="panel__muted">
-            Publishes a Hermes-style event to <code>POST /topics/deployments</code>.
-            The bundle must already be uploaded and reachable.
+            Publishes a Hermes-style event to{" "}
+            <code>POST /topics/deployments</code>. The bundle must already be
+            uploaded and reachable.
           </p>
           <form className="panel__form" onSubmit={simulate}>
             <label>
@@ -304,7 +309,10 @@ export function Panel() {
             </label>
             <label>
               Service
-              <select value={simService} onChange={(e) => setSimService(e.target.value)}>
+              <select
+                value={simService}
+                onChange={(e) => setSimService(e.target.value)}
+              >
                 {serviceIds.map((id) => (
                   <option key={id} value={id}>
                     {id}
@@ -337,7 +345,11 @@ export function Panel() {
                 onChange={(e) => setSimMessage(e.target.value)}
               />
             </label>
-            <button type="submit" className="panel__btn panel__btn--primary" disabled={busy !== null}>
+            <button
+              type="submit"
+              className="panel__btn panel__btn--primary"
+              disabled={busy !== null}
+            >
               Publish event
             </button>
           </form>
@@ -346,7 +358,8 @@ export function Panel() {
         <div>
           <h2>Webhook subscribers</h2>
           <p className="panel__muted">
-            Registered URLs receive <code>POST</code> fan-out on each deployment event.
+            Registered URLs receive <code>POST</code> fan-out on each deployment
+            event.
           </p>
           <form className="panel__form" onSubmit={addSubscription}>
             <label>
@@ -358,7 +371,11 @@ export function Panel() {
                 required
               />
             </label>
-            <button type="submit" className="panel__btn" disabled={busy !== null}>
+            <button
+              type="submit"
+              className="panel__btn"
+              disabled={busy !== null}
+            >
               Add subscription
             </button>
           </form>
@@ -393,7 +410,7 @@ export function Panel() {
               <header>
                 <strong>{ev.service}</strong>
                 <span>v{ev.version}</span>
-                {typeof ev.canaryPercent === 'number' && (
+                {typeof ev.canaryPercent === "number" && (
                   <span className="panel__tag">canary {ev.canaryPercent}%</span>
                 )}
                 <time dateTime={ev.timestamp}>

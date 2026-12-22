@@ -1,4 +1,4 @@
-import type { DeploymentEvent, Subscription } from './types.js';
+import type { DeploymentEvent, Subscription } from "./types.js";
 
 export async function fanOutEvent(
   event: DeploymentEvent,
@@ -12,11 +12,11 @@ export async function fanOutEvent(
       const timer = setTimeout(() => controller.abort(), 5000);
       try {
         await fetch(sub.url, {
-          method: 'POST',
+          method: "POST",
           headers: {
-            'Content-Type': 'application/json',
-            'X-MFE-Event': 'deployment',
-            'X-MFE-Subscription-Id': sub.id,
+            "Content-Type": "application/json",
+            "X-MFE-Event": "deployment",
+            "X-MFE-Subscription-Id": sub.id,
           },
           body: JSON.stringify(event),
           signal: controller.signal,

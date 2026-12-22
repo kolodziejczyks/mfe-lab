@@ -1,11 +1,11 @@
-import { createRoot, type Root } from 'react-dom/client';
-import { App, type PromoProps } from './App';
+import { createRoot, type Root } from "react-dom/client";
+import { App, type PromoProps } from "./App";
 
 const roots = new WeakMap<Element, Root>();
 
 export const meta = {
-  name: 'promo-banner',
-  version: '1.0.0',
+  name: "promo-banner",
+  version: "1.0.0",
 } as const;
 
 export function mount(el: Element, props: PromoProps = {}): void {

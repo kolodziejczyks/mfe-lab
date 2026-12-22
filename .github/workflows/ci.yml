@@ -26,11 +26,14 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+      - name: Lint
+        run: npm run lint
+
+      - name: Format check
+        run: npm run format:check
+
       - name: Test
         run: npm test
 
-      - name: Build services, host, registry
-        run: |
-          npm run build:services
-          npm run build:host
-          npm run build:registry
+      - name: Build
+        run: npm run build

@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import './styles.css';
+import { useState } from "react";
+import "./styles.css";
 
 export interface CoinsProps {
   initialBalance?: number;
@@ -7,20 +7,22 @@ export interface CoinsProps {
 
 export function App({ initialBalance = 120 }: CoinsProps) {
   const [balance, setBalance] = useState(initialBalance);
-  const [message, setMessage] = useState('Earn coins on purchases, redeem at checkout.');
+  const [message, setMessage] = useState(
+    "Earn coins on purchases, redeem at checkout.",
+  );
 
   const earn = () => {
     setBalance((b) => b + 10);
-    setMessage('Earned +10 loyalty coins.');
+    setMessage("Earned +10 loyalty coins.");
   };
 
   const redeem = () => {
     setBalance((b) => {
       if (b < 25) {
-        setMessage('Need at least 25 coins to redeem.');
+        setMessage("Need at least 25 coins to redeem.");
         return b;
       }
-      setMessage('Redeemed 25 coins for a discount.');
+      setMessage("Redeemed 25 coins for a discount.");
       return b - 25;
     });
   };
@@ -34,7 +36,11 @@ export function App({ initialBalance = 120 }: CoinsProps) {
         <span className="mfe-coins__unit">coins</span>
       </div>
       <div className="mfe-coins__actions">
-        <button type="button" className="mfe-coins__btn mfe-coins__btn--earn" onClick={earn}>
+        <button
+          type="button"
+          className="mfe-coins__btn mfe-coins__btn--earn"
+          onClick={earn}
+        >
           Earn +10
         </button>
         <button

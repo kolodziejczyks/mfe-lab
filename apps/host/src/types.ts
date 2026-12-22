@@ -2,7 +2,7 @@ export interface ManifestEntry {
   service: string;
   version: string;
   bundleUrl: string;
-  channel: 'stable' | 'canary';
+  channel: "stable" | "canary";
 }
 
 export interface Manifest {
@@ -54,10 +54,14 @@ export interface RegistryState {
   subscriptions: Subscription[];
 }
 
-export const SERVICE_ORDER = ['promo-banner', 'coins-widget', 'cart-summary'] as const;
+export const SERVICE_ORDER = [
+  "promo-banner",
+  "coins-widget",
+  "cart-summary",
+] as const;
 
 export const SERVICE_LABELS: Record<string, string> = {
-  'promo-banner': 'Promo Banner',
-  'coins-widget': 'Loyalty Coins',
-  'cart-summary': 'Mini Cart',
+  "promo-banner": "Promo Banner",
+  "coins-widget": "Loyalty Coins",
+  "cart-summary": "Mini Cart",
 };

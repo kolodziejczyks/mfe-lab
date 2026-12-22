@@ -182,7 +182,7 @@
   color: var(--panel-muted);
 }
 
-.panel__canary input[type='range'] {
+.panel__canary input[type="range"] {
   width: 100%;
 }
 

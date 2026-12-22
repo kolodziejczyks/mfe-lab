@@ -1,14 +1,16 @@
-import { createHash } from 'node:crypto';
-import type { IncomingMessage } from 'node:http';
-import type { ManifestEntry, ServiceState } from './types.js';
+import { createHash } from "node:crypto";
+import type { IncomingMessage } from "node:http";
+import type { ManifestEntry, ServiceState } from "./types.js";
 
-const BUCKET_COOKIE = 'mfe_bucket';
+const BUCKET_COOKIE = "mfe_bucket";
 
-export function parseCookies(header: string | undefined): Record<string, string> {
+export function parseCookies(
+  header: string | undefined,
+): Record<string, string> {
   const out: Record<string, string> = {};
   if (!header) return out;
-  for (const part of header.split(';')) {
-    const idx = part.indexOf('=');
+  for (const part of header.split(";")) {
+    const idx = part.indexOf("=");
     if (idx < 0) continue;
     const key = part.slice(0, idx).trim();
     const value = part.slice(idx + 1).trim();
@@ -19,13 +21,14 @@ export function parseCookies(header: string | undefined): Record<string, string>
 
 /** Deterministic bucket 0–99 from a stable visitor id. */
 export function bucketFromId(id: string): number {
-  const hash = createHash('sha256').update(id).digest();
+  const hash = createHash("sha256").update(id).digest();
   return hash[0]! % 100;
 }
 
-export function resolveBucket(
-  req: IncomingMessage,
-): { bucket: number; setCookie?: string } {
+export function resolveBucket(req: IncomingMessage): {
+  bucket: number;
+  setCookie?: string;
+} {
   const cookies = parseCookies(req.headers.cookie);
   const existing = cookies[BUCKET_COOKIE];
   if (existing !== undefined) {
@@ -35,12 +38,14 @@ export function resolveBucket(
     }
   }
 
-  const forwarded = req.headers['x-forwarded-for'];
+  const forwarded = req.headers["x-forwarded-for"];
   const ip =
-    (typeof forwarded === 'string' ? forwarded.split(',')[0]?.trim() : undefined) ||
+    (typeof forwarded === "string"
+      ? forwarded.split(",")[0]?.trim()
+      : undefined) ||
     req.socket.remoteAddress ||
-    'anonymous';
-  const ua = req.headers['user-agent'] || '';
+    "anonymous";
+  const ua = req.headers["user-agent"] || "";
   const seed = `${ip}|${ua}|${Date.now()}|${Math.random()}`;
   const bucket = bucketFromId(seed);
   return {
@@ -73,6 +78,6 @@ export function resolveServiceManifest(
     service,
     version: record.version,
     bundleUrl: record.bundleUrl,
-    channel: useCanary ? 'canary' : 'stable',
+    channel: useCanary ? "canary" : "stable",
   };
 }

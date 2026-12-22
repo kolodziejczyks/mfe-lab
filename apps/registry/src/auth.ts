@@ -1,5 +1,5 @@
-import type { IncomingMessage } from 'node:http';
-import type { Config } from './config.js';
+import type { IncomingMessage } from "node:http";
+import type { Config } from "./config.js";
 
 export function extractBearerToken(req: IncomingMessage): string | null {
   const header = req.headers.authorization;
@@ -13,7 +13,7 @@ export function isAuthorized(req: IncomingMessage, config: Config): boolean {
   if (!token) return false;
   if (config.deployToken && token === config.deployToken) return true;
   // Dev fallback only outside production
-  if (!config.isProduction && token === 'dev-deploy-token') return true;
+  if (!config.isProduction && token === "dev-deploy-token") return true;
   return false;
 }
 
@@ -22,10 +22,10 @@ export function requireAuth(
   config: Config,
 ): { ok: true } | { ok: false; status: number; error: string } {
   if (!config.deployToken && config.isProduction) {
-    return { ok: false, status: 500, error: 'DEPLOY_TOKEN is not configured' };
+    return { ok: false, status: 500, error: "DEPLOY_TOKEN is not configured" };
   }
   if (!isAuthorized(req, config)) {
-    return { ok: false, status: 401, error: 'Unauthorized' };
+    return { ok: false, status: 401, error: "Unauthorized" };
   }
   return { ok: true };
 }
