@@ -1,0 +1,51 @@
+name: Deploy host
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/host/**"
+      - "apps/registry/**"
+      - "Dockerfile"
+      - "docker-compose.yml"
+      - ".github/workflows/deploy-host.yml"
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Typecheck & build host + registry
+        run: |
+          npm run typecheck -w @mfe-lab/host -w @mfe-lab/registry
+          npm run build -w @mfe-lab/host
+          npm run build -w @mfe-lab/registry
+          npm test -w @mfe-lab/registry
+
+      - name: Package host assets (artifact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: host-dist
+          path: apps/host/dist
+          retention-days: 14
+
+      - name: Registry smoke check (optional)
+        env:
+          REGISTRY: ${{ secrets.MFE_REGISTRY_URL }}
+        run: |
+          if [ -z "${REGISTRY}" ]; then
+            echo "MFE_REGISTRY_URL not set; skipping"
+            exit 0
+          fi
+          curl -fsS "${REGISTRY%/}/healthz"
+

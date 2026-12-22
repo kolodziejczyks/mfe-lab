@@ -1,0 +1,94 @@
+.mfe-coins {
+  --coins-ink: #1a2e1f;
+  --coins-accent: #c9a227;
+  --coins-bg: linear-gradient(145deg, #f7f3e8 0%, #e8f0e4 100%);
+  font-family: "Segoe UI", "Helvetica Neue", sans-serif;
+  color: var(--coins-ink);
+  background: var(--coins-bg);
+  border-radius: 12px;
+  padding: 1.25rem 1.5rem;
+  box-sizing: border-box;
+  min-height: 180px;
+}
+
+.mfe-coins * {
+  box-sizing: border-box;
+}
+
+.mfe-coins__title {
+  margin: 0 0 0.25rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.mfe-coins__sub {
+  margin: 0 0 1rem;
+  font-size: 0.85rem;
+  opacity: 0.7;
+}
+
+.mfe-coins__balance {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  margin-bottom: 1rem;
+}
+
+.mfe-coins__amount {
+  font-size: 2.25rem;
+  font-weight: 800;
+  color: var(--coins-accent);
+  line-height: 1;
+}
+
+.mfe-coins__unit {
+  font-size: 0.9rem;
+  font-weight: 600;
+  opacity: 0.75;
+}
+
+.mfe-coins__actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.mfe-coins__btn {
+  appearance: none;
+  border: 1px solid rgba(26, 46, 31, 0.2);
+  background: #fff;
+  color: var(--coins-ink);
+  border-radius: 8px;
+  padding: 0.45rem 0.85rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.1s ease;
+}
+
+.mfe-coins__btn:hover {
+  background: #fffdf5;
+}
+
+.mfe-coins__btn:active {
+  transform: scale(0.97);
+}
+
+.mfe-coins__btn--earn {
+  background: var(--coins-accent);
+  border-color: transparent;
+  color: #1a2e1f;
+}
+
+.mfe-coins__btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.mfe-coins__msg {
+  margin-top: 0.75rem;
+  font-size: 0.8rem;
+  min-height: 1.1em;
+  opacity: 0.8;
+}

@@ -1,0 +1,82 @@
+name: Deploy cart-summary
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "services/cart-summary/**"
+      - ".github/workflows/deploy-cart.yml"
+  workflow_dispatch:
+    inputs:
+      canary_percent:
+        description: "Canary traffic percent (0 = full promote)"
+        required: false
+        default: "0"
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Build
+        run: npm run build -w @mfe-lab/cart-summary
+
+      - name: Compute version
+        id: ver
+        run: |
+          SHORT_SHA="${GITHUB_SHA::7}"
+          VERSION="0.1.${{ github.run_number }}-${SHORT_SHA}"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload bundle
+        env:
+          REGISTRY: ${{ secrets.MFE_REGISTRY_URL }}
+          TOKEN: ${{ secrets.MFE_DEPLOY_TOKEN }}
+          VERSION: ${{ steps.ver.outputs.version }}
+        working-directory: services/cart-summary
+        run: |
+          set -euo pipefail
+          test -n "${REGISTRY}"
+          test -n "${TOKEN}"
+          curl -fsS -X POST \
+            -H "Authorization: Bearer ${TOKEN}" \
+            -H "Content-Type: application/javascript" \
+            --data-binary @dist/index.js \
+            "${REGISTRY%/}/api/upload/cart-summary/${VERSION}"
+
+      - name: Publish deployment event
+        env:
+          REGISTRY: ${{ secrets.MFE_REGISTRY_URL }}
+          TOKEN: ${{ secrets.MFE_DEPLOY_TOKEN }}
+          VERSION: ${{ steps.ver.outputs.version }}
+          CANARY: ${{ github.event.inputs.canary_percent || '0' }}
+        run: |
+          set -euo pipefail
+          BODY=$(jq -n \
+            --arg service "cart-summary" \
+            --arg version "$VERSION" \
+            --arg bundleUrl "/bundles/cart-summary/${VERSION}/index.js" \
+            --arg commitSha "$GITHUB_SHA" \
+            --arg message "deploy cart-summary@${VERSION}" \
+            --argjson canaryPercent "${CANARY:-0}" \
+            '{
+              service: $service,
+              version: $version,
+              bundleUrl: $bundleUrl,
+              commitSha: $commitSha,
+              message: $message
+            } + (if $canaryPercent > 0 then {canaryPercent: $canaryPercent} else {} end)')
+          curl -fsS -X POST \
+            -H "Authorization: Bearer ${TOKEN}" \
+            -H "Content-Type: application/json" \
+            -d "$BODY" \
+            "${REGISTRY%/}/topics/deployments"

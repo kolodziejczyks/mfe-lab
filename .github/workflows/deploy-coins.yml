@@ -1,0 +1,83 @@
+name: Deploy coins-widget
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "services/coins-widget/**"
+      - ".github/workflows/deploy-coins.yml"
+  workflow_dispatch:
+    inputs:
+      canary_percent:
+        description: "Canary traffic percent (0 = full promote)"
+        required: false
+        default: "0"
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Build
+        run: npm run build -w @mfe-lab/coins-widget
+
+      - name: Compute version
+        id: ver
+        run: |
+          SHORT_SHA="${GITHUB_SHA::7}"
+          VERSION="0.1.${{ github.run_number }}-${SHORT_SHA}"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "Deploying coins-widget@${VERSION}"
+
+      - name: Upload bundle
+        env:
+          REGISTRY: ${{ secrets.MFE_REGISTRY_URL }}
+          TOKEN: ${{ secrets.MFE_DEPLOY_TOKEN }}
+          VERSION: ${{ steps.ver.outputs.version }}
+        working-directory: services/coins-widget
+        run: |
+          set -euo pipefail
+          test -n "${REGISTRY}"
+          test -n "${TOKEN}"
+          curl -fsS -X POST \
+            -H "Authorization: Bearer ${TOKEN}" \
+            -H "Content-Type: application/javascript" \
+            --data-binary @dist/index.js \
+            "${REGISTRY%/}/api/upload/coins-widget/${VERSION}"
+
+      - name: Publish deployment event
+        env:
+          REGISTRY: ${{ secrets.MFE_REGISTRY_URL }}
+          TOKEN: ${{ secrets.MFE_DEPLOY_TOKEN }}
+          VERSION: ${{ steps.ver.outputs.version }}
+          CANARY: ${{ github.event.inputs.canary_percent || '0' }}
+        run: |
+          set -euo pipefail
+          BODY=$(jq -n \
+            --arg service "coins-widget" \
+            --arg version "$VERSION" \
+            --arg bundleUrl "/bundles/coins-widget/${VERSION}/index.js" \
+            --arg commitSha "$GITHUB_SHA" \
+            --arg message "deploy coins-widget@${VERSION}" \
+            --argjson canaryPercent "${CANARY:-0}" \
+            '{
+              service: $service,
+              version: $version,
+              bundleUrl: $bundleUrl,
+              commitSha: $commitSha,
+              message: $message
+            } + (if $canaryPercent > 0 then {canaryPercent: $canaryPercent} else {} end)')
+          curl -fsS -X POST \
+            -H "Authorization: Bearer ${TOKEN}" \
+            -H "Content-Type: application/json" \
+            -d "$BODY" \
+            "${REGISTRY%/}/topics/deployments"

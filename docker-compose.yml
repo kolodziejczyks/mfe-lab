@@ -1,0 +1,20 @@
+services:
+  registry:
+    build: .
+    image: mfe-lab:latest
+    ports:
+      - "127.0.0.1:3080:3000"
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      DATA_DIR: /data
+      HOST_DIR: /app/host-dist
+      SEED_BUNDLES_DIR: /opt/seed-bundles
+      DEPLOY_TOKEN: ${DEPLOY_TOKEN:?Set DEPLOY_TOKEN in the environment or .env file}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+    volumes:
+      - mfe-data:/data
+    restart: unless-stopped
+
+volumes:
+  mfe-data:
