@@ -8,17 +8,17 @@ Keep all copy, titles, comments, and UI strictly neutral (engineering lab for in
 Before starting a task, load the required skills below when relevant. If your harness cannot load skills, read their `SKILL.md` files directly and follow them.
 Paths in this table are relative to the repository root.
 
-| Task                                               | Required guidance                                                                                           |
-| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Scaffold or wire a new micro-frontend service      | [add-microfrontend](.agents/skills/add-microfrontend/SKILL.md)                                              |
-| Change registry APIs, canary, or deployment events | Project Overview + Key Domain Concepts below; registry tests in `apps/registry`                             |
-| Change Host storefront or control panel            | `apps/host` + Code Conventions                                                                              |
-| Change Docker / VPS deploy wiring                  | Docker section in [README.md](README.md)                                                                    |
-| Change CI or per-service deploy workflows          | `.github/workflows/` + [add-microfrontend](.agents/skills/add-microfrontend/SKILL.md) when adding a service |
+| Task                                               | Required guidance                                                                                                                 |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Scaffold or wire a new micro-frontend service      | [add-microfrontend](.agents/skills/add-microfrontend/SKILL.md)                                                                    |
+| Change registry APIs, canary, or deployment events | Project Overview + Key Domain Concepts below; registry tests in `apps/registry`                                                   |
+| Change Host storefront or control panel            | `apps/host` + Code Conventions                                                                                                    |
+| Change Docker / VPS deploy wiring                  | Docker section in [README.md](README.md)                                                                                          |
+| Change CI or per-service deploy workflows          | `.github/workflows/` + CI/CD section below + [add-microfrontend](.agents/skills/add-microfrontend/SKILL.md) when adding a service |
 
 ## Project Overview
 
-**MFE Lab** is an independent micro-frontend deployment lab. A lightweight Node.js registry stores immutable ESM bundles, resolves a runtime manifest (with optional canary bucketing), accepts Hermes-compatible deployment events, and serves a Host SPA. Three React services deploy independently via path-filtered GitHub Actions workflows.
+**MFE Lab** is an independent micro-frontend deployment lab. A lightweight Node.js registry stores immutable ESM bundles, resolves a runtime manifest (with optional canary bucketing), accepts Hermes-compatible deployment events, and serves a Host SPA. Three React services and the host/registry deploy automatically via path-filtered, test-gated GitHub Actions workflows.
 
 Key capabilities:
 
@@ -39,7 +39,7 @@ Key capabilities:
 | Tooling   | ESLint 9 (flat), Prettier, Husky, lint-staged                      |
 | Packaging | npm workspaces                                                     |
 | Runtime   | Docker (Node 20 Alpine), docker compose on `127.0.0.1:3080:3000`   |
-| CI/CD     | GitHub Actions (CI + per-service deploy workflows)                 |
+| CI/CD     | GitHub Actions (CI + test-gated service/host deploys)              |
 
 ## Project Structure
 
@@ -128,14 +128,39 @@ docker compose up -d --build
 
 ## Environment Variables
 
-| Variable           | Purpose                                                                       |
-| ------------------ | ----------------------------------------------------------------------------- |
-| `PORT`             | Registry listen port (default `3000`)                                         |
-| `DATA_DIR`         | Persistent state + bundles (default `./data` locally, `/data` in Docker)      |
-| `HOST_DIR`         | Built Host SPA directory served by the registry                               |
-| `SEED_BUNDLES_DIR` | Optional seed source for first-boot `v1.0.0` bundles                          |
-| `DEPLOY_TOKEN`     | Bearer token for upload + deployment endpoints                                |
-| `PUBLIC_BASE_URL`  | Optional absolute base for bundle URLs (e.g. `https://mfe.kolodziejczyks.pl`) |
-| `NODE_ENV`         | `production` disables the dev deploy-token fallback                           |
+| Variable           | Purpose                                                                  |
+| ------------------ | ------------------------------------------------------------------------ |
+| `PORT`             | Registry listen port (default `3000`)                                    |
+| `DATA_DIR`         | Persistent state + bundles (default `./data` locally, `/data` in Docker) |
+| `HOST_DIR`         | Built Host SPA directory served by the registry                          |
+| `SEED_BUNDLES_DIR` | Optional seed source for first-boot `v1.0.0` bundles                     |
+| `DEPLOY_TOKEN`     | Bearer token for upload + deployment endpoints                           |
+| `PUBLIC_BASE_URL`  | Optional absolute base for bundle URLs (e.g. `https://mfe.example.com`)  |
+| `NODE_ENV`         | `production` disables the dev deploy-token fallback                      |
 
-GitHub Actions secrets: `MFE_REGISTRY_URL`, `MFE_DEPLOY_TOKEN` (see [README.md](README.md)).
+## CI/CD
+
+Automatic pipeline (no manual promote steps after secrets are configured):
+
+```text
+PR → ci.yml (typecheck, lint, format:check, test, build)
+merge to main
+  → deploy-{coins,cart,promo}.yml when that service path changes
+       verify (full checks + build service) → deploy (upload + deployment event)
+  → deploy-host.yml when host/registry/Docker/root lockfile paths change
+       verify (full checks) → Tailscale SSH → git pull + docker compose up -d --build
+```
+
+Concurrency groups `deploy-coins` / `deploy-cart` / `deploy-promo` / `deploy-host` use `cancel-in-progress: false`. Service workflows keep `workflow_dispatch` with optional `canary_percent`.
+
+GitHub Actions secrets (never hardcode hosts, tailnets, or IPs in workflows/docs):
+
+| Secret                                   | Purpose                                                                 |
+| ---------------------------------------- | ----------------------------------------------------------------------- |
+| `MFE_REGISTRY_URL`                       | Public registry base for uploads / optional smoke                       |
+| `MFE_DEPLOY_TOKEN`                       | Bearer token matching container `DEPLOY_TOKEN`                          |
+| `TS_OAUTH_CLIENT_ID` / `TS_OAUTH_SECRET` | Ephemeral Tailscale OAuth for host deploy (`tag:ci`)                    |
+| `VPS_HOST`                               | Tailscale MagicDNS name or IP (e.g. `vps.tailnet.ts.net`)               |
+| `VPS_USER` / `VPS_APP_DIR`               | Optional SSH user (default `root`) and app dir (default `/opt/mfe-lab`) |
+
+Minimal Tailscale ACL: `tagOwners` for `tag:ci` plus an SSH rule allowing `tag:ci` → VPS tags/users. Full details in [README.md](README.md).

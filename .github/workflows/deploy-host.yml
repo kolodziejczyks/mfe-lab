@@ -8,6 +8,9 @@ on:
       - "apps/registry/**"
       - "Dockerfile"
       - "docker-compose.yml"
+      - "package.json"
+      - "package-lock.json"
+      - "tsconfig.base.json"
       - ".github/workflows/deploy-host.yml"
   workflow_dispatch:
 
@@ -25,26 +28,90 @@ jobs:
       - name: Install
         run: npm ci
 
-      - name: Typecheck & build host + registry
-        run: |
-          npm run typecheck -w @mfe-lab/host -w @mfe-lab/registry
-          npm run build -w @mfe-lab/host
-          npm run build -w @mfe-lab/registry
-          npm test -w @mfe-lab/registry
+      - name: Typecheck
+        run: npm run typecheck
 
-      - name: Package host assets (artifact)
-        uses: actions/upload-artifact@v4
-        with:
-          name: host-dist
-          path: apps/host/dist
-          retention-days: 14
+      - name: Lint
+        run: npm run lint
 
-      - name: Registry smoke check (optional)
+      - name: Format check
+        run: npm run format:check
+
+      - name: Test
+        run: npm run test
+
+      - name: Build
+        run: npm run build
+
+  deploy:
+    needs: verify
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-host
+      cancel-in-progress: false
+    steps:
+      - name: Check Tailscale / VPS secrets
+        id: secrets
         env:
-          REGISTRY: ${{ secrets.MFE_REGISTRY_URL }}
+          TS_OAUTH_CLIENT_ID: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          TS_OAUTH_SECRET: ${{ secrets.TS_OAUTH_SECRET }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
         run: |
-          if [ -z "${REGISTRY}" ]; then
-            echo "MFE_REGISTRY_URL not set; skipping"
+          if [ -z "${TS_OAUTH_CLIENT_ID}" ] || [ -z "${TS_OAUTH_SECRET}" ] || [ -z "${VPS_HOST}" ]; then
+            echo "Tailscale/VPS secrets not fully configured (need TS_OAUTH_CLIENT_ID, TS_OAUTH_SECRET, VPS_HOST)."
+            echo "Skipping host/registry deploy."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Connect to Tailscale
+        if: steps.secrets.outputs.configured == 'true'
+        uses: tailscale/github-action@v3
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+
+      - name: Deploy over Tailscale SSH
+        if: steps.secrets.outputs.configured == 'true'
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_APP_DIR: ${{ secrets.VPS_APP_DIR }}
+        run: |
+          set -euo pipefail
+          USER="${VPS_USER:-root}"
+          APP_DIR="${VPS_APP_DIR:-/opt/mfe-lab}"
+          TARGET="${USER}@${VPS_HOST}"
+
+          ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 "${TARGET}" \
+            "set -euo pipefail
+             cd \"${APP_DIR}\"
+             git fetch origin main
+             git checkout main
+             git pull --ff-only origin main
+             docker compose up -d --build
+             for i in \$(seq 1 45); do
+               if curl -fsS -o /dev/null -w '%{http_code}' http://127.0.0.1:3080/manifest.json | grep -q '^200\$'; then
+                 echo \"manifest.json ready after \${i}s\"
+                 exit 0
+               fi
+               sleep 1
+             done
+             echo 'Timed out waiting for http://127.0.0.1:3080/manifest.json' >&2
+             exit 1"
+
+      - name: Public smoke check (optional)
+        if: steps.secrets.outputs.configured == 'true'
+        env:
+          MFE_REGISTRY_URL: ${{ secrets.MFE_REGISTRY_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${MFE_REGISTRY_URL:-}" ]; then
+            echo "MFE_REGISTRY_URL not set; skipping public smoke check"
             exit 0
           fi
-          curl -fsS "${REGISTRY%/}/healthz"
+          curl -fsS "${MFE_REGISTRY_URL%/}/manifest.json" >/dev/null
+          curl -fsS -o /dev/null "${MFE_REGISTRY_URL%/}/panel"
+          echo "Public smoke check passed"

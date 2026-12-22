@@ -42,11 +42,13 @@ Follow these steps end-to-end when introducing a new remote. Keep all copy neutr
 2. Update:
    - workflow `name`
    - `paths` filter to `services/<service-id>/**` and the workflow file itself
-   - build workspace (`npm run build -w @mfe-lab/<service-id>`)
+   - `verify` job build workspace (`npm run build -w @mfe-lab/<service-id>`)
+   - `deploy` job concurrency group (`deploy-<short>`, `cancel-in-progress: false`)
    - upload URL `/api/upload/<service-id>/${VERSION}`
    - deployment event `service` + `bundleUrl` `/bundles/<service-id>/${VERSION}/index.js`
-3. Keep secrets as `MFE_REGISTRY_URL` and `MFE_DEPLOY_TOKEN`.
-4. Preserve `workflow_dispatch` with optional `canary_percent`.
+3. Keep the two-job shape: `verify` (typecheck, lint, format:check, test, build) then `deploy` with `needs: verify`.
+4. Keep secrets as `MFE_REGISTRY_URL` and `MFE_DEPLOY_TOKEN`.
+5. Preserve `workflow_dispatch` with optional `canary_percent`.
 
 ## 5. Verify
 
