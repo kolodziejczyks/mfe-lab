@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import { MfeSlot } from "../components/MfeSlot";
+import { PageHeader } from "../layout/PageHeader";
 import {
   SERVICE_LABELS,
   SERVICE_ORDER,
@@ -37,7 +37,6 @@ export function Storefront() {
     (id) => manifest?.services[id],
   ).filter(Boolean) as ManifestEntry[];
 
-  // Include any extra registered services
   if (manifest) {
     for (const [id, entry] of Object.entries(manifest.services)) {
       if (!SERVICE_ORDER.includes(id as (typeof SERVICE_ORDER)[number])) {
@@ -46,52 +45,55 @@ export function Storefront() {
     }
   }
 
+  const activeCount = slots.length;
+  const canaryCount = slots.filter((s) => s.channel === "canary").length;
+
   return (
-    <div className="storefront">
-      <header className="storefront__hero">
-        <p className="storefront__brand">MFE Lab</p>
-        <h1 className="storefront__headline">Storefront Demo</h1>
-        <p className="storefront__lede">
-          Runtime-composed micro-frontends loaded from the live deployment
-          manifest.
-        </p>
-        <div className="storefront__cta">
-          <Link className="storefront__link" to="/panel">
-            Open control panel
-          </Link>
-          {manifest && (
-            <span className="storefront__stamp">
-              Manifest {new Date(manifest.generatedAt).toLocaleTimeString()}
-            </span>
-          )}
+    <>
+      <PageHeader
+        title="Storefront"
+        subtitle="Runtime-composed micro-frontends resolved from the live deployment manifest."
+        labels={[
+          { label: "System", value: "mfe-lab" },
+          { label: "Owner", value: "platform" },
+          { label: "Lifecycle", value: "production" },
+          {
+            label: "Active Services",
+            value: `${activeCount}${canaryCount ? ` (${canaryCount} canary)` : ""}`,
+          },
+        ]}
+      />
+
+      <div className="page-body">
+        {error && (
+          <div
+            className="storefront__state storefront__state--error"
+            role="alert"
+          >
+            Failed to load manifest: {error}
+          </div>
+        )}
+
+        {!error && !manifest && (
+          <p className="storefront__state">Loading manifest…</p>
+        )}
+
+        <div className="storefront__grid">
+          {slots.map((entry) => (
+            <MfeSlot
+              key={`${entry.service}-${entry.version}-${entry.channel}`}
+              entry={entry}
+              label={SERVICE_LABELS[entry.service] || entry.service}
+            />
+          ))}
         </div>
-      </header>
 
-      {error && (
-        <div className="storefront__error" role="alert">
-          Failed to load manifest: {error}
-        </div>
-      )}
-
-      {!error && !manifest && (
-        <p className="storefront__loading">Loading manifest…</p>
-      )}
-
-      <div className="storefront__grid">
-        {slots.map((entry) => (
-          <MfeSlot
-            key={`${entry.service}-${entry.version}-${entry.channel}`}
-            entry={entry}
-            label={SERVICE_LABELS[entry.service] || entry.service}
-          />
-        ))}
+        {manifest && slots.length === 0 && (
+          <p className="storefront__state">
+            No services are active yet. Seed or deploy a bundle, then refresh.
+          </p>
+        )}
       </div>
-
-      {manifest && slots.length === 0 && (
-        <p className="storefront__empty">
-          No services are active yet. Seed or deploy a bundle, then refresh.
-        </p>
-      )}
-    </div>
+    </>
   );
 }

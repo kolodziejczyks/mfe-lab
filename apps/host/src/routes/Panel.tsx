@@ -1,11 +1,20 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+} from "react";
+import { PageHeader } from "../layout/PageHeader";
 import { SERVICE_LABELS, SERVICE_ORDER, type RegistryState } from "../types";
 import "./panel.css";
 
 const POLL_MS = 4000;
 
+type PanelTab = "services" | "canary" | "events" | "manifest";
+
 export function Panel() {
+  const [tab, setTab] = useState<PanelTab>("services");
   const [state, setState] = useState<RegistryState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -132,297 +141,508 @@ export function Panel() {
       }
     });
 
-  const serviceIds = state
-    ? Array.from(new Set([...SERVICE_ORDER, ...Object.keys(state.services)]))
-    : [...SERVICE_ORDER];
+  const serviceIds = useMemo(
+    () =>
+      state
+        ? Array.from(
+            new Set([...SERVICE_ORDER, ...Object.keys(state.services)]),
+          )
+        : [...SERVICE_ORDER],
+    [state],
+  );
+
+  const activeServices = useMemo(() => {
+    if (!state) return 0;
+    return Object.values(state.services).filter((s) => s.activeVersion).length;
+  }, [state]);
+
+  const canaryServices = useMemo(() => {
+    if (!state) return 0;
+    return Object.values(state.services).filter(
+      (s) => s.canaryVersion && s.canaryPercent > 0,
+    ).length;
+  }, [state]);
+
+  const manifestPreview = useMemo(() => {
+    if (!state) return null;
+    const services: Record<
+      string,
+      {
+        service: string;
+        version: string | null;
+        canaryVersion: string | null;
+        canaryPercent: number;
+        versions: string[];
+      }
+    > = {};
+    for (const id of serviceIds) {
+      const svc = state.services[id];
+      services[id] = {
+        service: id,
+        version: svc?.activeVersion ?? null,
+        canaryVersion: svc?.canaryVersion ?? null,
+        canaryPercent: svc?.canaryPercent ?? 0,
+        versions: (svc?.versions || []).map((v) => v.version),
+      };
+    }
+    return {
+      generatedAt: new Date().toISOString(),
+      services,
+      eventCount: state.events.length,
+      subscriptionCount: state.subscriptions.length,
+    };
+  }, [state, serviceIds]);
 
   return (
-    <div className="panel">
-      <header className="panel__header">
-        <div>
-          <p className="panel__brand">MFE Lab</p>
-          <h1 className="panel__title">Deployment Control Panel</h1>
-        </div>
-        <div className="panel__header-actions">
-          <Link to="/" className="panel__ghost">
-            ← Storefront
-          </Link>
+    <>
+      <PageHeader
+        title="Deployments"
+        subtitle="Control plane for micro-frontend registry state, canary traffic, and deployment events."
+        labels={[
+          { label: "System", value: "mfe-registry" },
+          { label: "Owner", value: "platform" },
+          { label: "Lifecycle", value: "production" },
+          {
+            label: "Active Services",
+            value: `${activeServices}${canaryServices ? ` · ${canaryServices} canary` : ""}`,
+          },
+        ]}
+        tabs={
+          <>
+            {(
+              [
+                ["services", "Services"],
+                ["canary", "Canary & Rollback"],
+                ["events", "Deployment Events"],
+                ["manifest", "Manifest JSON"],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                className={`page-tab${tab === id ? " page-tab--active" : ""}`}
+                onClick={() => setTab(id)}
+              >
+                {label}
+              </button>
+            ))}
+          </>
+        }
+      />
+
+      <div className="page-body">
+        {error && (
+          <div className="bs-alert" role="alert">
+            <span>{error}</span>
+            <button type="button" onClick={() => setError(null)}>
+              Dismiss
+            </button>
+          </div>
+        )}
+
+        {busy && <p className="bs-busy">Working: {busy}…</p>}
+
+        <div className="panel-toolbar">
           <button
             type="button"
-            className="panel__ghost"
+            className="bs-btn"
             onClick={() => void refresh()}
           >
             Refresh
           </button>
         </div>
-      </header>
 
-      {error && (
-        <div className="panel__banner panel__banner--error" role="alert">
-          {error}
-          <button type="button" onClick={() => setError(null)}>
-            Dismiss
-          </button>
-        </div>
-      )}
+        {tab === "services" && (
+          <div className="bs-table-wrap">
+            <table className="bs-table">
+              <thead>
+                <tr>
+                  <th>Service</th>
+                  <th>Status</th>
+                  <th>Active</th>
+                  <th>Canary</th>
+                  <th>Versions</th>
+                  <th>Updated</th>
+                </tr>
+              </thead>
+              <tbody>
+                {serviceIds.map((id) => {
+                  const svc = state?.services[id];
+                  if (!svc) {
+                    return (
+                      <tr key={id}>
+                        <td>
+                          <strong>{SERVICE_LABELS[id] || id}</strong>
+                          <div className="mono bs-muted">{id}</div>
+                        </td>
+                        <td>
+                          <span className="bs-chip bs-chip--neutral">
+                            unknown
+                          </span>
+                        </td>
+                        <td colSpan={4} className="bs-muted">
+                          No state yet
+                        </td>
+                      </tr>
+                    );
+                  }
+                  const latest = svc.versions[0];
+                  const hasCanary =
+                    Boolean(svc.canaryVersion) && svc.canaryPercent > 0;
+                  return (
+                    <tr key={id}>
+                      <td>
+                        <strong>{SERVICE_LABELS[id] || id}</strong>
+                        <div className="mono bs-muted">{id}</div>
+                      </td>
+                      <td>
+                        <span
+                          className={`bs-chip ${
+                            hasCanary
+                              ? "bs-chip--canary"
+                              : svc.activeVersion
+                                ? "bs-chip--ok"
+                                : "bs-chip--error"
+                          }`}
+                        >
+                          {hasCanary
+                            ? "canary"
+                            : svc.activeVersion
+                              ? "active"
+                              : "inactive"}
+                        </span>
+                      </td>
+                      <td className="mono">{svc.activeVersion || "—"}</td>
+                      <td className="mono">
+                        {hasCanary
+                          ? `${svc.canaryVersion} @ ${svc.canaryPercent}%`
+                          : "—"}
+                      </td>
+                      <td>{svc.versions.length}</td>
+                      <td className="mono">
+                        {latest
+                          ? new Date(latest.uploadedAt).toLocaleString()
+                          : "—"}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
 
-      {busy && <p className="panel__busy">Working: {busy}…</p>}
+        {tab === "canary" && (
+          <div className="bs-table-wrap">
+            <table className="bs-table">
+              <thead>
+                <tr>
+                  <th>Service</th>
+                  <th>Canary traffic</th>
+                  <th>Actions</th>
+                  <th>History</th>
+                </tr>
+              </thead>
+              <tbody>
+                {serviceIds.map((id) => {
+                  const svc = state?.services[id];
+                  if (!svc) {
+                    return (
+                      <tr key={id}>
+                        <td>
+                          <strong>{SERVICE_LABELS[id] || id}</strong>
+                        </td>
+                        <td colSpan={3} className="bs-muted">
+                          No state yet
+                        </td>
+                      </tr>
+                    );
+                  }
+                  const canaryTarget =
+                    svc.canaryVersion ||
+                    svc.versions.find((v) => v.version !== svc.activeVersion)
+                      ?.version ||
+                    svc.activeVersion ||
+                    "";
 
-      <section className="panel__section">
-        <h2>Services</h2>
-        <div className="panel__services">
-          {serviceIds.map((id) => {
-            const svc = state?.services[id];
-            if (!svc) {
-              return (
-                <article key={id} className="panel__card">
-                  <h3>{SERVICE_LABELS[id] || id}</h3>
-                  <p className="panel__muted">No state yet</p>
-                </article>
-              );
-            }
-            const canaryTarget =
-              svc.canaryVersion ||
-              svc.versions.find((v) => v.version !== svc.activeVersion)
-                ?.version ||
-              svc.activeVersion ||
-              "";
+                  return (
+                    <tr key={id}>
+                      <td>
+                        <strong>{SERVICE_LABELS[id] || id}</strong>
+                        <div className="mono bs-muted">{id}</div>
+                        <div className="bs-muted" style={{ marginTop: 4 }}>
+                          Active:{" "}
+                          <span className="mono">
+                            {svc.activeVersion || "—"}
+                          </span>
+                        </div>
+                      </td>
+                      <td>
+                        <div className="panel-canary-cell">
+                          <label>
+                            <span>Percent</span>
+                            <span className="mono">{svc.canaryPercent}%</span>
+                            <input
+                              type="range"
+                              min={0}
+                              max={99}
+                              value={svc.canaryPercent}
+                              disabled={!canaryTarget || busy !== null}
+                              onChange={(e) => {
+                                const percent = Number(e.target.value);
+                                if (!canaryTarget) return;
+                                void setCanary(id, canaryTarget, percent);
+                              }}
+                            />
+                          </label>
+                          {canaryTarget && (
+                            <select
+                              value={canaryTarget}
+                              onChange={(e) => {
+                                void setCanary(
+                                  id,
+                                  e.target.value,
+                                  svc.canaryPercent || 10,
+                                );
+                              }}
+                              disabled={busy !== null}
+                              aria-label={`Canary version for ${id}`}
+                            >
+                              {svc.versions.map((v) => (
+                                <option key={v.version} value={v.version}>
+                                  {v.version}
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                        </div>
+                      </td>
+                      <td>
+                        <div className="bs-table__actions">
+                          <button
+                            type="button"
+                            className="bs-btn bs-btn--primary"
+                            disabled={busy !== null}
+                            onClick={() => void promote(id)}
+                          >
+                            Promote
+                          </button>
+                          <button
+                            type="button"
+                            className="bs-btn"
+                            disabled={busy !== null || svc.versions.length < 2}
+                            onClick={() => void rollback(id)}
+                          >
+                            Rollback
+                          </button>
+                        </div>
+                      </td>
+                      <td>
+                        <details className="panel-history">
+                          <summary>Version history</summary>
+                          <ul>
+                            {svc.versions.map((v) => (
+                              <li key={v.version}>
+                                <strong className="mono">{v.version}</strong>
+                                <span className="bs-muted">
+                                  {v.message || v.bundleUrl}
+                                </span>
+                                <time dateTime={v.uploadedAt}>
+                                  {new Date(v.uploadedAt).toLocaleString()}
+                                </time>
+                              </li>
+                            ))}
+                          </ul>
+                        </details>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
 
-            return (
-              <article key={id} className="panel__card">
-                <div className="panel__card-head">
-                  <h3>{SERVICE_LABELS[id] || id}</h3>
-                  <code className="panel__id">{id}</code>
-                </div>
-                <dl className="panel__facts">
-                  <div>
-                    <dt>Active</dt>
-                    <dd>{svc.activeVersion || "—"}</dd>
-                  </div>
-                  <div>
-                    <dt>Canary</dt>
-                    <dd>
-                      {svc.canaryVersion
-                        ? `${svc.canaryVersion} @ ${svc.canaryPercent}%`
-                        : "—"}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Versions</dt>
-                    <dd>{svc.versions.length}</dd>
-                  </div>
-                </dl>
-
-                <div className="panel__canary">
-                  <label>
-                    Canary %
-                    <input
-                      type="range"
-                      min={0}
-                      max={99}
-                      value={svc.canaryPercent}
-                      disabled={!canaryTarget || busy !== null}
-                      onChange={(e) => {
-                        const percent = Number(e.target.value);
-                        if (!canaryTarget) return;
-                        void setCanary(id, canaryTarget, percent);
-                      }}
-                    />
-                    <span>{svc.canaryPercent}%</span>
-                  </label>
-                  {canaryTarget && (
-                    <select
-                      value={canaryTarget}
-                      onChange={(e) => {
-                        void setCanary(
-                          id,
-                          e.target.value,
-                          svc.canaryPercent || 10,
-                        );
-                      }}
-                      disabled={busy !== null}
-                    >
-                      {svc.versions.map((v) => (
-                        <option key={v.version} value={v.version}>
-                          {v.version}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                </div>
-
-                <div className="panel__actions">
-                  <button
-                    type="button"
-                    className="panel__btn panel__btn--primary"
-                    disabled={busy !== null}
-                    onClick={() => void promote(id)}
+        {tab === "events" && (
+          <div className="bs-grid-2">
+            <div className="bs-card">
+              <h2 className="bs-card__title">Simulate deployment event</h2>
+              <p className="bs-card__desc">
+                Publishes a Hermes-style event to{" "}
+                <code>POST /topics/deployments</code>. The bundle must already
+                be uploaded and reachable.
+              </p>
+              <form className="bs-form" onSubmit={simulate}>
+                <label>
+                  Deploy token
+                  <input
+                    value={token}
+                    onChange={(e) => setToken(e.target.value)}
+                    autoComplete="off"
+                  />
+                </label>
+                <label>
+                  Service
+                  <select
+                    value={simService}
+                    onChange={(e) => setSimService(e.target.value)}
                   >
-                    Promote
-                  </button>
-                  <button
-                    type="button"
-                    className="panel__btn"
-                    disabled={busy !== null || svc.versions.length < 2}
-                    onClick={() => void rollback(id)}
-                  >
-                    Rollback
-                  </button>
-                </div>
-
-                <details className="panel__history">
-                  <summary>Version history</summary>
-                  <ul>
-                    {svc.versions.map((v) => (
-                      <li key={v.version}>
-                        <strong>{v.version}</strong>
-                        <span>{v.message || v.bundleUrl}</span>
-                        <time dateTime={v.uploadedAt}>
-                          {new Date(v.uploadedAt).toLocaleString()}
-                        </time>
-                      </li>
+                    {serviceIds.map((id) => (
+                      <option key={id} value={id}>
+                        {id}
+                      </option>
                     ))}
-                  </ul>
-                </details>
-              </article>
-            );
-          })}
-        </div>
-      </section>
-
-      <section className="panel__section panel__section--split">
-        <div>
-          <h2>Simulate deployment event</h2>
-          <p className="panel__muted">
-            Publishes a Hermes-style event to{" "}
-            <code>POST /topics/deployments</code>. The bundle must already be
-            uploaded and reachable.
-          </p>
-          <form className="panel__form" onSubmit={simulate}>
-            <label>
-              Deploy token
-              <input
-                value={token}
-                onChange={(e) => setToken(e.target.value)}
-                autoComplete="off"
-              />
-            </label>
-            <label>
-              Service
-              <select
-                value={simService}
-                onChange={(e) => setSimService(e.target.value)}
-              >
-                {serviceIds.map((id) => (
-                  <option key={id} value={id}>
-                    {id}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Version
-              <input
-                value={simVersion}
-                onChange={(e) => setSimVersion(e.target.value)}
-                required
-              />
-            </label>
-            <label>
-              Canary % (0 = full promote)
-              <input
-                type="number"
-                min={0}
-                max={99}
-                value={simCanary}
-                onChange={(e) => setSimCanary(Number(e.target.value))}
-              />
-            </label>
-            <label>
-              Message
-              <input
-                value={simMessage}
-                onChange={(e) => setSimMessage(e.target.value)}
-              />
-            </label>
-            <button
-              type="submit"
-              className="panel__btn panel__btn--primary"
-              disabled={busy !== null}
-            >
-              Publish event
-            </button>
-          </form>
-        </div>
-
-        <div>
-          <h2>Webhook subscribers</h2>
-          <p className="panel__muted">
-            Registered URLs receive <code>POST</code> fan-out on each deployment
-            event.
-          </p>
-          <form className="panel__form" onSubmit={addSubscription}>
-            <label>
-              Subscriber URL
-              <input
-                value={subUrl}
-                onChange={(e) => setSubUrl(e.target.value)}
-                placeholder="https://example.com/hooks/mfe"
-                required
-              />
-            </label>
-            <button
-              type="submit"
-              className="panel__btn"
-              disabled={busy !== null}
-            >
-              Add subscription
-            </button>
-          </form>
-          <ul className="panel__subs">
-            {(state?.subscriptions || []).map((sub) => (
-              <li key={sub.id}>
-                <code>{sub.url}</code>
+                  </select>
+                </label>
+                <label>
+                  Version
+                  <input
+                    value={simVersion}
+                    onChange={(e) => setSimVersion(e.target.value)}
+                    required
+                  />
+                </label>
+                <label>
+                  Canary % (0 = full promote)
+                  <input
+                    type="number"
+                    min={0}
+                    max={99}
+                    value={simCanary}
+                    onChange={(e) => setSimCanary(Number(e.target.value))}
+                  />
+                </label>
+                <label>
+                  Message
+                  <input
+                    value={simMessage}
+                    onChange={(e) => setSimMessage(e.target.value)}
+                  />
+                </label>
                 <button
-                  type="button"
-                  className="panel__btn panel__btn--danger"
-                  onClick={() => void removeSubscription(sub.id)}
+                  type="submit"
+                  className="bs-btn bs-btn--primary"
+                  disabled={busy !== null}
                 >
-                  Remove
+                  Publish event
                 </button>
-              </li>
-            ))}
-            {state && state.subscriptions.length === 0 && (
-              <li className="panel__muted">No subscribers yet.</li>
-            )}
-          </ul>
-        </div>
-      </section>
+              </form>
+            </div>
 
-      <section className="panel__section">
-        <h2>Deployment event log</h2>
-        <div className="panel__log">
-          {(state?.events || []).length === 0 && (
-            <p className="panel__muted">No events recorded yet.</p>
-          )}
-          {(state?.events || []).map((ev) => (
-            <article key={ev.id} className="panel__log-item">
-              <header>
-                <strong>{ev.service}</strong>
-                <span>v{ev.version}</span>
-                {typeof ev.canaryPercent === "number" && (
-                  <span className="panel__tag">canary {ev.canaryPercent}%</span>
+            <div className="bs-card">
+              <h2 className="bs-card__title">Webhook subscribers</h2>
+              <p className="bs-card__desc">
+                Registered URLs receive <code>POST</code> fan-out on each
+                deployment event.
+              </p>
+              <form className="bs-form" onSubmit={addSubscription}>
+                <label>
+                  Subscriber URL
+                  <input
+                    value={subUrl}
+                    onChange={(e) => setSubUrl(e.target.value)}
+                    placeholder="https://example.com/hooks/mfe"
+                    required
+                  />
+                </label>
+                <button
+                  type="submit"
+                  className="bs-btn"
+                  disabled={busy !== null}
+                >
+                  Add subscription
+                </button>
+              </form>
+              <ul className="panel-subs">
+                {(state?.subscriptions || []).map((sub) => (
+                  <li key={sub.id}>
+                    <code className="mono">{sub.url}</code>
+                    <button
+                      type="button"
+                      className="bs-btn bs-btn--danger"
+                      onClick={() => void removeSubscription(sub.id)}
+                    >
+                      Remove
+                    </button>
+                  </li>
+                ))}
+                {state && state.subscriptions.length === 0 && (
+                  <li className="bs-muted">No subscribers yet.</li>
                 )}
-                <time dateTime={ev.timestamp}>
-                  {new Date(ev.timestamp).toLocaleString()}
-                </time>
-              </header>
-              <p>{ev.message || ev.bundleUrl}</p>
-              {ev.commitSha && <code>{ev.commitSha}</code>}
-            </article>
-          ))}
-        </div>
-      </section>
-    </div>
+              </ul>
+            </div>
+
+            <div className="bs-card" style={{ gridColumn: "1 / -1" }}>
+              <h2 className="bs-card__title">Event log</h2>
+              <p className="bs-card__desc">
+                Recent deployment events recorded by the registry.
+              </p>
+              <div className="bs-table-wrap">
+                <table className="bs-table">
+                  <thead>
+                    <tr>
+                      <th>Service</th>
+                      <th>Version</th>
+                      <th>Channel</th>
+                      <th>Message</th>
+                      <th>Commit</th>
+                      <th>Timestamp</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(state?.events || []).length === 0 && (
+                      <tr>
+                        <td colSpan={6} className="bs-muted">
+                          No events recorded yet.
+                        </td>
+                      </tr>
+                    )}
+                    {(state?.events || []).map((ev) => (
+                      <tr key={ev.id}>
+                        <td>
+                          <strong>{ev.service}</strong>
+                        </td>
+                        <td className="mono">v{ev.version}</td>
+                        <td>
+                          {typeof ev.canaryPercent === "number" ? (
+                            <span className="bs-chip bs-chip--canary">
+                              canary {ev.canaryPercent}%
+                            </span>
+                          ) : (
+                            <span className="bs-chip bs-chip--ok">stable</span>
+                          )}
+                        </td>
+                        <td>{ev.message || ev.bundleUrl}</td>
+                        <td className="mono">{ev.commitSha || "—"}</td>
+                        <td className="mono">
+                          <time dateTime={ev.timestamp}>
+                            {new Date(ev.timestamp).toLocaleString()}
+                          </time>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {tab === "manifest" && (
+          <div className="bs-card">
+            <h2 className="bs-card__title">Registry snapshot</h2>
+            <p className="bs-card__desc">
+              Derived view of active versions, canary configuration, and event
+              counts from <code>/api/state</code>.
+            </p>
+            <pre className="panel-manifest">
+              {manifestPreview
+                ? JSON.stringify(manifestPreview, null, 2)
+                : "Loading…"}
+            </pre>
+          </div>
+        )}
+      </div>
+    </>
   );
 }
